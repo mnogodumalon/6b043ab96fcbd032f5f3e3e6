@@ -1808,8 +1808,7 @@ export const LABELS: Record<CoreLocale, LabelBundle> = {
           "nachname": "Nachname",
           "email": "E-Mail",
           "rolle": "Rolle",
-          "abteilung": "Abteilung",
-          "standort": "Standort"
+          "abteilung": "Abteilung"
         },
         "lookups": {
           "rolle": {
@@ -1817,12 +1816,6 @@ export const LABELS: Record<CoreLocale, LabelBundle> = {
             "sachbearbeitung": "Sachbearbeitung Fortbildung",
             "mitarbeiter": "Mitarbeiter*in",
             "sonstiges": "Sonstiges"
-          },
-          "standort": {
-            "ortenau": "Ortenau",
-            "stuttgart": "Stuttgart",
-            "aschaffenburg": "Aschaffenburg",
-            "sonstige": "Sonstige"
           }
         }
       },
@@ -1925,15 +1918,14 @@ export const LABELS: Record<CoreLocale, LabelBundle> = {
         "lookups": {}
       },
       "personen": {
-        "name": "People",
+        "name": "Persons",
         "app_id": "6b043a9deed16d3125fbe8d9",
         "fields": {
           "vorname": "First Name",
           "nachname": "Last Name",
           "email": "Email",
           "rolle": "Role",
-          "abteilung": "Department",
-          "standort": "Location"
+          "abteilung": "Department"
         },
         "lookups": {
           "rolle": {
@@ -1941,12 +1933,6 @@ export const LABELS: Record<CoreLocale, LabelBundle> = {
             "sachbearbeitung": "Training Administration",
             "mitarbeiter": "Employee",
             "sonstiges": "Other"
-          },
-          "standort": {
-            "ortenau": "Ortenau",
-            "stuttgart": "Stuttgart",
-            "aschaffenburg": "Aschaffenburg",
-            "sonstige": "Other"
           }
         }
       },
@@ -1961,8 +1947,8 @@ export const LABELS: Record<CoreLocale, LabelBundle> = {
           "zielgruppe": "Target Group",
           "beginn": "Start",
           "ende": "End",
-          "arbeitsbefreiung_tage": "Time Off Work in Days",
-          "arbeitsbefreiung_stunden": "Time Off Work in Hours",
+          "arbeitsbefreiung_tage": "Work Release in Days",
+          "arbeitsbefreiung_stunden": "Work Release in Hours",
           "kosten_unterkunft_verpflegung": "Accommodation and Meals Costs (€)",
           "kursgebuehren": "Course Fees (€)",
           "fahrtkosten": "Travel Costs (€)",
@@ -1975,22 +1961,22 @@ export const LABELS: Record<CoreLocale, LabelBundle> = {
           "kategorie": "Training Category",
           "fortbildungstage": "Training Days (Days)",
           "fortbildungsstunden": "Training Hours",
-          "dienstbefreiung_tage": "Leave from Duty in Days",
-          "dienstbefreiung_stunden": "Leave from Duty in Hours",
+          "dienstbefreiung_tage": "Duty Release in Days",
+          "dienstbefreiung_stunden": "Duty Release in Hours",
           "kostenuebernahme": "Cost Coverage Amount (€)",
           "eigenanteil": "Personal Contribution (€)",
           "restanspruch_tage": "Remaining Training Days Entitlement (2 Years)",
           "beginn_zeitraum": "Start of 2-Year Period",
           "bemerkung": "Remark",
           "genehmigt_am": "Approved on",
-          "mitteilung_antragsteller": "Applicant Has Been Informed (incl. Remaining Training Days)",
+          "mitteilung_antragsteller": "Applicant Was Informed (incl. Remaining Training Days)",
           "tatsaechliche_kosten": "Actual Total Costs (€)",
           "abrechnung_datum": "Settlement Date",
           "abrechnung_bemerkung": "Settlement Remark",
           "zahlungsart": "Payment Type",
           "zahlungsbetrag": "Payment Amount (€)",
           "zahlungseingang": "Payment Received or Made",
-          "zahlungseingang_datum": "Payment Received Date",
+          "zahlungseingang_datum": "Payment Receipt Date",
           "abschluss_datum": "Process Completed on"
         },
         "lookups": {
@@ -2011,7 +1997,7 @@ export const LABELS: Record<CoreLocale, LabelBundle> = {
             "fachtag": "Professional Day"
           },
           "zahlungsart": {
-            "eigenanteil_anfordern": "Personal Contribution Will Be Requested",
+            "eigenanteil_anfordern": "Personal Contribution Is Requested",
             "restbetrag_ueberweisen": "Remaining Amount Will Be Transferred",
             "keine_zahlung": "No Payment Required"
           }

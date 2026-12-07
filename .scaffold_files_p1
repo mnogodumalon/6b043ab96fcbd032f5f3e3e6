@@ -77,7 +77,6 @@ export interface Personen {
     email?: string;
     rolle?: LookupValue;
     abteilung?: string;
-    standort?: LookupValue;
   };
 }
 
@@ -163,7 +162,6 @@ export const APP_IDS = {
 export const LOOKUP_OPTIONS: Record<string, Record<string, {key: string, label: string}[]>> = {
   'personen': {
     rolle: [{ key: "leitungskraft", get label() { return lookupLabel('personen', 'rolle', "leitungskraft") ?? "Leitungskraft"; } }, { key: "sachbearbeitung", get label() { return lookupLabel('personen', 'rolle', "sachbearbeitung") ?? "Sachbearbeitung Fortbildung"; } }, { key: "mitarbeiter", get label() { return lookupLabel('personen', 'rolle', "mitarbeiter") ?? "Mitarbeiter*in"; } }, { key: "sonstiges", get label() { return lookupLabel('personen', 'rolle', "sonstiges") ?? "Sonstiges"; } }],
-    standort: [{ key: "ortenau", get label() { return lookupLabel('personen', 'standort', "ortenau") ?? "Ortenau"; } }, { key: "stuttgart", get label() { return lookupLabel('personen', 'standort', "stuttgart") ?? "Stuttgart"; } }, { key: "aschaffenburg", get label() { return lookupLabel('personen', 'standort', "aschaffenburg") ?? "Aschaffenburg"; } }, { key: "sonstige", get label() { return lookupLabel('personen', 'standort', "sonstige") ?? "Sonstige"; } }],
   },
   'fortbildungsantraege': {
     status: [{ key: "beantragt", get label() { return lookupLabel('fortbildungsantraege', 'status', "beantragt") ?? "Beantragt"; } }, { key: "genehmigt", get label() { return lookupLabel('fortbildungsantraege', 'status', "genehmigt") ?? "Genehmigt"; } }, { key: "abgewiesen", get label() { return lookupLabel('fortbildungsantraege', 'status', "abgewiesen") ?? "Abgewiesen"; } }, { key: "abgeschlossen", get label() { return lookupLabel('fortbildungsantraege', 'status', "abgeschlossen") ?? "Abgeschlossen"; } }],
@@ -194,7 +192,6 @@ export const FIELD_TYPES: Record<string, Record<string, string>> = {
     'email': 'string/email',
     'rolle': 'lookup/radio',
     'abteilung': 'string/text',
-    'standort': 'lookup/select',
   },
   'fortbildungsantraege': {
     'antragsteller': 'applookup/select',

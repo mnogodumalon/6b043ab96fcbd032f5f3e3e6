@@ -103,30 +103,6 @@
             "label": "Abteilung",
             "type": "string/text",
             "required": false
-          },
-          {
-            "key": "standort",
-            "label": "Standort",
-            "type": "lookup/select",
-            "required": false,
-            "options": [
-              {
-                "key": "ortenau",
-                "label": "Ortenau"
-              },
-              {
-                "key": "stuttgart",
-                "label": "Stuttgart"
-              },
-              {
-                "key": "aschaffenburg",
-                "label": "Aschaffenburg"
-              },
-              {
-                "key": "sonstige",
-                "label": "Sonstige"
-              }
-            ]
           }
         ]
       }

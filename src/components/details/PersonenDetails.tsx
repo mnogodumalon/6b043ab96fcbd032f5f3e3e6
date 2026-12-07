@@ -54,7 +54,6 @@ export function PersonenDetails({
         <RecordField label={fieldLabel('personen', 'email')} value={record.fields.email} format="email" />
         <RecordField label={fieldLabel('personen', 'rolle')} value={record.fields.rolle} format="pill" />
         <RecordField label={fieldLabel('personen', 'abteilung')} value={record.fields.abteilung} format="text" />
-        <RecordField label={fieldLabel('personen', 'standort')} value={record.fields.standort} format="pill" />
       </RecordSection>
 
       <SatelliteSection

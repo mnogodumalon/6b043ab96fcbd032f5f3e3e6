@@ -153,56 +153,6 @@
           "in_fulltext_search": true,
           "in_expert_search": true,
           "translations": null
-        },
-        "standort": {
-          "kind": "lookupselectcontrol",
-          "url": "https://my.living-apps.de/rest/v1/apps/6b043a9deed16d3125fbe8d9/controls/standort",
-          "identifier": "standort",
-          "label": "Standort",
-          "type": "lookup",
-          "subtype": "select",
-          "fulltype": "lookup/select",
-          "description": "One selected option of multiple available options (or `null`/`None`).\n\nThe available options are defined in the `lookup_data` attribute of this control.\n\nThe field value will be the key in this `lookup_data` attribute (or `null`/`None`).\n\nDisplayed as single-select field in HTML pages.",
-          "required": false,
-          "in_list": false,
-          "in_mobile_list": true,
-          "in_text": false,
-          "in_structured_search": "simple",
-          "in_fulltext_search": true,
-          "in_expert_search": true,
-          "translations": null,
-          "lookup_data": {
-            "ortenau": "Ortenau",
-            "stuttgart": "Stuttgart",
-            "aschaffenburg": "Aschaffenburg",
-            "sonstige": "Sonstige"
-          },
-          "lookup_items": {
-            "ortenau": {
-              "kind": "lookupitem",
-              "url": null,
-              "label": "Ortenau",
-              "translations": null
-            },
-            "stuttgart": {
-              "kind": "lookupitem",
-              "url": null,
-              "label": "Stuttgart",
-              "translations": null
-            },
-            "aschaffenburg": {
-              "kind": "lookupitem",
-              "url": null,
-              "label": "Aschaffenburg",
-              "translations": null
-            },
-            "sonstige": {
-              "kind": "lookupitem",
-              "url": null,
-              "label": "Sonstige",
-              "translations": null
-            }
-          }
         }
       }
     },

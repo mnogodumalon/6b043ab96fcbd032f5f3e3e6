@@ -36,9 +36,8 @@ import { fileToDataUri, extractFromInput, extractPhotoMeta, reverseGeocode } fro
 import { lookupKey } from '@/lib/formatters';
 
 /** Widened prefill type for PersonenDialog.defaultValues — see file header. */
-export type PersonenDialogDefaults = Omit<Personen['fields'], 'rolle' | 'standort'> & {
+export type PersonenDialogDefaults = Omit<Personen['fields'], 'rolle'> & {
     rolle?: LookupValue | string;
-    standort?: LookupValue | string;
   };
 
 interface PersonenDialogProps {
@@ -60,7 +59,6 @@ interface PersonenDialogProps {
 // never carry the LookupValue/record-URL shape in their head.
 const NORMALIZE_LOOKUPS: Record<string, readonly { key: string; label: string }[]> = {
   rolle: LOOKUP_OPTIONS['personen']?.['rolle'] ?? [],
-  standort: LOOKUP_OPTIONS['personen']?.['standort'] ?? [],
 };
 function normalizeDefaults(values: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = { ...values };
@@ -247,7 +245,7 @@ export function PersonenDialog({ open, onClose, onSubmit, defaultValues, recordI
         }
       }
       const photoContext = contextParts.length ? contextParts.join('\n') : undefined;
-      const schema = `{\n  "vorname": string | null, // Vorname\n  "nachname": string | null, // Nachname\n  "email": string | null, // E-Mail\n  "rolle": LookupValue | null, // Rolle (select one key: "leitungskraft" | "sachbearbeitung" | "mitarbeiter" | "sonstiges") mapping: leitungskraft=Leitungskraft, sachbearbeitung=Sachbearbeitung Fortbildung, mitarbeiter=Mitarbeiter*in, sonstiges=Sonstiges\n  "abteilung": string | null, // Abteilung\n  "standort": LookupValue | null, // Standort (select one key: "ortenau" | "stuttgart" | "aschaffenburg" | "sonstige") mapping: ortenau=Ortenau, stuttgart=Stuttgart, aschaffenburg=Aschaffenburg, sonstige=Sonstige\n}`;
+      const schema = `{\n  "vorname": string | null, // Vorname\n  "nachname": string | null, // Nachname\n  "email": string | null, // E-Mail\n  "rolle": LookupValue | null, // Rolle (select one key: "leitungskraft" | "sachbearbeitung" | "mitarbeiter" | "sonstiges") mapping: leitungskraft=Leitungskraft, sachbearbeitung=Sachbearbeitung Fortbildung, mitarbeiter=Mitarbeiter*in, sonstiges=Sonstiges\n  "abteilung": string | null, // Abteilung\n}`;
       const raw = await extractFromInput<Record<string, unknown>>(schema, {
         dataUri: uri,
         userText: aiText.trim() || undefined,
@@ -429,65 +427,6 @@ export function PersonenDialog({ open, onClose, onSubmit, defaultValues, recordI
         />
       </div>
     ),
-    'standort': (
-      <div key="standort" className="space-y-1.5">
-        <Label htmlFor="standort">{labelFor('standort')}</Label>
-        <div role="radiogroup" className="flex flex-wrap gap-1.5">
-          <button
-            type="button"
-            role="radio"
-            aria-checked={lookupKey(fields.standort) === 'ortenau'}
-            onClick={() => setFields(f => ({ ...f, standort: (lookupKey(f.standort) === 'ortenau' ? undefined : 'ortenau') as any }))}
-            className={`inline-flex items-center justify-center min-h-9 max-sm:min-h-11 max-sm:px-4 rounded-full border px-3 py-1.5 text-sm font-medium transition-colors ${
-              lookupKey(fields.standort) === 'ortenau'
-                ? 'bg-foreground text-background border-foreground'
-                : 'bg-background text-foreground border-input hover:bg-accent'
-            }`}
-          >
-            {lookupLabel('personen', 'standort', 'ortenau') ?? 'Ortenau'}
-          </button>
-          <button
-            type="button"
-            role="radio"
-            aria-checked={lookupKey(fields.standort) === 'stuttgart'}
-            onClick={() => setFields(f => ({ ...f, standort: (lookupKey(f.standort) === 'stuttgart' ? undefined : 'stuttgart') as any }))}
-            className={`inline-flex items-center justify-center min-h-9 max-sm:min-h-11 max-sm:px-4 rounded-full border px-3 py-1.5 text-sm font-medium transition-colors ${
-              lookupKey(fields.standort) === 'stuttgart'
-                ? 'bg-foreground text-background border-foreground'
-                : 'bg-background text-foreground border-input hover:bg-accent'
-            }`}
-          >
-            {lookupLabel('personen', 'standort', 'stuttgart') ?? 'Stuttgart'}
-          </button>
-          <button
-            type="button"
-            role="radio"
-            aria-checked={lookupKey(fields.standort) === 'aschaffenburg'}
-            onClick={() => setFields(f => ({ ...f, standort: (lookupKey(f.standort) === 'aschaffenburg' ? undefined : 'aschaffenburg') as any }))}
-            className={`inline-flex items-center justify-center min-h-9 max-sm:min-h-11 max-sm:px-4 rounded-full border px-3 py-1.5 text-sm font-medium transition-colors ${
-              lookupKey(fields.standort) === 'aschaffenburg'
-                ? 'bg-foreground text-background border-foreground'
-                : 'bg-background text-foreground border-input hover:bg-accent'
-            }`}
-          >
-            {lookupLabel('personen', 'standort', 'aschaffenburg') ?? 'Aschaffenburg'}
-          </button>
-          <button
-            type="button"
-            role="radio"
-            aria-checked={lookupKey(fields.standort) === 'sonstige'}
-            onClick={() => setFields(f => ({ ...f, standort: (lookupKey(f.standort) === 'sonstige' ? undefined : 'sonstige') as any }))}
-            className={`inline-flex items-center justify-center min-h-9 max-sm:min-h-11 max-sm:px-4 rounded-full border px-3 py-1.5 text-sm font-medium transition-colors ${
-              lookupKey(fields.standort) === 'sonstige'
-                ? 'bg-foreground text-background border-foreground'
-                : 'bg-background text-foreground border-input hover:bg-accent'
-            }`}
-          >
-            {lookupLabel('personen', 'standort', 'sonstige') ?? 'Sonstige'}
-          </button>
-        </div>
-      </div>
-    ),
   };
   // Fields this dialog never shows: the config's `hidden` and the fields the
   // OVERVIEW changes with its own button (plan.dashboard.writes, how: button —
@@ -510,7 +449,7 @@ export function PersonenDialog({ open, onClose, onSubmit, defaultValues, recordI
   //     kein passendes Backend-Feld in orderedFields) erscheinen NICHT als
   //     Input, sondern unten als kompakte 'Berechnungen'-Übersicht oder als
   //     Inline-Hint unter dem letzten beitragenden Input.
-  const FIELD_LABELS: Record<string, string> = {"vorname": "Vorname", "nachname": "Nachname", "email": "E-Mail", "rolle": "Rolle", "abteilung": "Abteilung", "standort": "Standort"};
+  const FIELD_LABELS: Record<string, string> = {"vorname": "Vorname", "nachname": "Nachname", "email": "E-Mail", "rolle": "Rolle", "abteilung": "Abteilung"};
   const CURRENCY_KEYS = new Set<string>([]);
   // Applookup-Referenz-Labels: pro applookup-Feld in dieser Form (ownKey)
   // eine Map { lookupKey: label } für ALLE Felder des Target-Schemas. Wird

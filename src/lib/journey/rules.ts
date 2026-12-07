@@ -192,20 +192,6 @@ export const FIELD_RULES: Record<EntityKey, Record<string, FieldRule>> = {
       "label": "Abteilung",
       "writable": true,
       "maxLength": 4000
-    },
-    "standort": {
-      "key": "standort",
-      "fulltype": "lookup/select",
-      "kind": "lookup",
-      "required": false,
-      "label": "Standort",
-      "writable": true,
-      "options": [
-        "ortenau",
-        "stuttgart",
-        "aschaffenburg",
-        "sonstige"
-      ]
     }
   },
   "fortbildungsantraege": {
@@ -612,11 +598,6 @@ export const SHAPES: Record<EntityKey, Shape[]> = {
     {
       "kind": "choice",
       "field": "rolle",
-      "count": 4
-    },
-    {
-      "kind": "choice",
-      "field": "standort",
       "count": 4
     }
   ],

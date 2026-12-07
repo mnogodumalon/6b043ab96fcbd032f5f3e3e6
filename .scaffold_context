@@ -365,7 +365,7 @@ contracts; Read one only if the contract below is insufficient.
  * Overlay content per entity (the host renders these — you never compose
  * Details blocks yourself):
  *   standorte: bezeichnung
- *   personen: vorname, nachname, email, rolle, abteilung, standort  ·  ← fortbildungsantraege (list + contextual +) · ← fortbildungsantraege (list + contextual +) · ← rueckmeldungen_der_leitungskraefte (list + contextual +)
+ *   personen: vorname, nachname, email, rolle, abteilung  ·  ← fortbildungsantraege (list + contextual +) · ← fortbildungsantraege (list + contextual +) · ← rueckmeldungen_der_leitungskraefte (list + contextual +)
  *   fortbildungsantraege: antragsteller, titel, veranstalter, ort, zielgruppe, beginn, ende, arbeitsbefreiung_tage, …  ·  → personen · ← rueckmeldungen_der_leitungskraefte (list + contextual +)
  *   rueckmeldungen_der_leitungskraefte: antrag, leitungskraft, entscheidung, kommentar, datum  ·  → fortbildungsantraege · → personen
  */

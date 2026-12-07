@@ -1152,7 +1152,7 @@ export function FortbildungsantraegeDialog({ open, onClose, onSubmit, defaultVal
   // eine Map { lookupKey: label } für ALLE Felder des Target-Schemas. Wird
   // beim Render-Walk gefiltert auf die in der computed-Formel tatsächlich
   // referenzierten lookupKeys (siehe applookupRefs unten).
-  const APPLOOKUP_LABELS: Record<string, Record<string, string>> = {"antragsteller": {"vorname": "Vorname", "nachname": "Nachname", "email": "E-Mail", "rolle": "Rolle", "abteilung": "Abteilung", "standort": "Standort"}, "leitungskraft": {"vorname": "Vorname", "nachname": "Nachname", "email": "E-Mail", "rolle": "Rolle", "abteilung": "Abteilung", "standort": "Standort"}};
+  const APPLOOKUP_LABELS: Record<string, Record<string, string>> = {"antragsteller": {"vorname": "Vorname", "nachname": "Nachname", "email": "E-Mail", "rolle": "Rolle", "abteilung": "Abteilung"}, "leitungskraft": {"vorname": "Vorname", "nachname": "Nachname", "email": "E-Mail", "rolle": "Rolle", "abteilung": "Abteilung"}};
   const inputFields = useMemo(() => flattenFieldOrder(orderedFields), [orderedFieldsKey]);
   const backendFieldSet = useMemo(() => new Set(inputFields), [inputFields.join(',')]);
   const virtualComputed = useMemo(

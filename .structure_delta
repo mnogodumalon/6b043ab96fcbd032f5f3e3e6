@@ -1,6 +1,16 @@
 {
   "version": 1,
-  "changes": [],
-  "counts": {},
-  "harmless_only": true
+  "changes": [
+    {
+      "kind": "field_removed",
+      "entity": "personen",
+      "field": "standort",
+      "fulltype": "lookup/select",
+      "label": "Standort"
+    }
+  ],
+  "counts": {
+    "field_removed": 1
+  },
+  "harmless_only": false
 }

@@ -27,7 +27,7 @@ import { labelOf, type EntityKey } from './rules';
 /** The writable fields of each entity — the keys a message may address (generated). */
 export interface MessageFields {
   "standorte": "bezeichnung";
-  "personen": "vorname" | "nachname" | "email" | "rolle" | "abteilung" | "standort";
+  "personen": "vorname" | "nachname" | "email" | "rolle" | "abteilung";
   "fortbildungsantraege": "antragsteller" | "titel" | "veranstalter" | "ort" | "zielgruppe" | "beginn" | "ende" | "arbeitsbefreiung_tage" | "arbeitsbefreiung_stunden" | "kosten_unterkunft_verpflegung" | "kursgebuehren" | "fahrtkosten" | "gesamtkosten" | "ausschreibung" | "ausschreibung_link" | "leitungskraft" | "status" | "genehmigung_vorschlag" | "kategorie" | "fortbildungstage" | "fortbildungsstunden" | "dienstbefreiung_tage" | "dienstbefreiung_stunden" | "kostenuebernahme" | "eigenanteil" | "restanspruch_tage" | "beginn_zeitraum" | "bemerkung" | "genehmigt_am" | "mitteilung_antragsteller" | "tatsaechliche_kosten" | "abrechnung_datum" | "abrechnung_bemerkung" | "zahlungsart" | "zahlungsbetrag" | "zahlungseingang" | "zahlungseingang_datum" | "abschluss_datum";
   "rueckmeldungen_der_leitungskraefte": "antrag" | "leitungskraft" | "entscheidung" | "kommentar" | "datum";
 }

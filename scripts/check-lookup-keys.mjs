@@ -36,12 +36,6 @@ const VALID_KEYS = {
     "sachbearbeitung",
     "sonstiges"
   ],
-  "standort": [
-    "aschaffenburg",
-    "ortenau",
-    "sonstige",
-    "stuttgart"
-  ],
   "status": [
     "abgeschlossen",
     "abgewiesen",
