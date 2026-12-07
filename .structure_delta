@@ -2,15 +2,13 @@
   "version": 1,
   "changes": [
     {
-      "kind": "field_removed",
-      "entity": "personen",
-      "field": "standort",
-      "fulltype": "lookup/select",
-      "label": "Standort"
+      "kind": "entity_removed",
+      "entity": "standorte",
+      "name": "Standorte"
     }
   ],
   "counts": {
-    "field_removed": 1
+    "entity_removed": 1
   },
   "harmless_only": false
 }

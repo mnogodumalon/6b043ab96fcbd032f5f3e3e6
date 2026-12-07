@@ -2,31 +2,6 @@
   "appgroup_id": "6b043ab96fcbd032f5f3e3e6",
   "appgroup_name": "Fortbildungsmanagement",
   "apps": {
-    "standorte": {
-      "app_id": "6b043a989170fbb45cc768c5",
-      "name": "Standorte",
-      "main": false,
-      "controls": {
-        "bezeichnung": {
-          "kind": "textcontrol",
-          "url": "https://my.living-apps.de/rest/v1/apps/6b043a989170fbb45cc768c5/controls/bezeichnung",
-          "identifier": "bezeichnung",
-          "label": "Standort",
-          "type": "string",
-          "subtype": "text",
-          "fulltype": "string/text",
-          "description": "A string value not longer than 4000 characters (or `null`/`None`).",
-          "required": true,
-          "in_list": true,
-          "in_mobile_list": true,
-          "in_text": true,
-          "in_structured_search": null,
-          "in_fulltext_search": true,
-          "in_expert_search": true,
-          "translations": null
-        }
-      }
-    },
     "personen": {
       "app_id": "6b043a9deed16d3125fbe8d9",
       "name": "Personen",
@@ -1102,7 +1077,6 @@
   },
   "metadata": {
     "apps_list": [
-      "Standorte",
       "Personen",
       "Fortbildungsanträge",
       "Rückmeldungen der Leitungskräfte"

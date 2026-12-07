@@ -8,7 +8,7 @@
  *   const crud = useEntityCrud(data, {
  *     // optional — the ONE semantic slot on the overlay: the record's next
  *     // workflow step. Return undefined for types without one.
- *     footer: (top) => top.type === 'standorte'
+ *     footer: (top) => top.type === 'personen'
  *       ? { label: …, onClick: () => … }
  *       : undefined,
  *   });
@@ -16,14 +16,14 @@
  *   `top.type` is the SAME camelCase key as `crud.<entity>` — one spelling
  *   per entity, everywhere in this API.
  *   …
- *   crud.standorte.openCreate({ …defaults })   // create dialog, prefilled — defaults are
+ *   crud.personen.openCreate({ …defaults })   // create dialog, prefilled — defaults are
  *                                       // shape-tolerant: bare lookup keys / record ids are fine
- *   crud.standorte.openEdit(record)            // edit dialog (recordId + defaults wired)
- *   crud.standorte.openDetail(record)          // record overlay — pass the RAW record,
+ *   crud.personen.openEdit(record)            // edit dialog (recordId + defaults wired)
+ *   crud.personen.openDetail(record)          // record overlay — pass the RAW record,
  *                                       // enrichment is resolved inside
  *   crud.overlay                         // RecordOverlayStack<OverlayItem> for drills:
  *                                       // push / pop / replace / close
- *   crud.enriched.standorte              // the display-ready array for EVERY entity —
+ *   crud.enriched.personen              // the display-ready array for EVERY entity —
  *                                       // Enriched* where relations exist, the raw array
  *                                       // otherwise. Reuse these; never call enrich*()
  *                                       // in the page, and never guess which entity has
@@ -41,13 +41,12 @@
  *
  * Overlay content per entity (the host renders these — you never compose
  * Details blocks yourself):
- *   standorte: bezeichnung
  *   personen: vorname, nachname, email, rolle, abteilung  ·  ← fortbildungsantraege (list + contextual +) · ← fortbildungsantraege (list + contextual +) · ← rueckmeldungen_der_leitungskraefte (list + contextual +)
  *   fortbildungsantraege: antragsteller, titel, veranstalter, ort, zielgruppe, beginn, ende, arbeitsbefreiung_tage, …  ·  → personen · ← rueckmeldungen_der_leitungskraefte (list + contextual +)
  *   rueckmeldungen_der_leitungskraefte: antrag, leitungskraft, entscheidung, kommentar, datum  ·  → fortbildungsantraege · → personen
  */
 import { useState, useMemo, type ReactNode } from 'react';
-import type { Standorte, Personen, Fortbildungsantraege, RueckmeldungenDerLeitungskraefte } from '@/types/app';
+import type { Personen, Fortbildungsantraege, RueckmeldungenDerLeitungskraefte } from '@/types/app';
 import { APP_IDS } from '@/types/app';
 import { LivingAppsService, createRecordUrl } from '@/services/livingAppsService';
 import { enrichFortbildungsantraege, enrichRueckmeldungenDerLeitungskraefte } from '@/lib/enrich';
@@ -57,8 +56,6 @@ import {
   useRecordOverlayStack, RecordOverlayHost, RecordHeader,
   type RecordOverlayStack,
 } from '@/components/widgets/RecordView';
-import { StandorteDialog, type StandorteDialogDefaults } from '@/components/dialogs/StandorteDialog';
-import { StandorteDetails } from '@/components/details/StandorteDetails';
 import { PersonenDialog, type PersonenDialogDefaults } from '@/components/dialogs/PersonenDialog';
 import { PersonenDetails } from '@/components/details/PersonenDetails';
 import { FortbildungsantraegeDialog, type FortbildungsantraegeDialogDefaults } from '@/components/dialogs/FortbildungsantraegeDialog';
@@ -78,7 +75,6 @@ import { formatDate } from '@/lib/formatters';
 // flows: Enriched* where enrichment exists, the raw record type otherwise.
 // The host resolves enrichment itself; pages pass raw records everywhere.
 export type OverlayItem =
-  | { type: 'standorte'; record: Standorte }
   | { type: 'personen'; record: Personen }
   | { type: 'fortbildungsantraege'; record: EnrichedFortbildungsantraege }
   | { type: 'rueckmeldungenDerLeitungskraefte'; record: EnrichedRueckmeldungenDerLeitungskraefte };
@@ -112,14 +108,13 @@ export interface EntityCrud {
   overlay: RecordOverlayStack<OverlayItem>;
   /** Render ONCE at the end of the page JSX — all dialogs + the overlay host. */
   surfaces: ReactNode;
-  standorte: EntityCrudApi<Standorte, StandorteDialogDefaults>;
   personen: EntityCrudApi<Personen, PersonenDialogDefaults>;
   fortbildungsantraege: EntityCrudApi<Fortbildungsantraege, FortbildungsantraegeDialogDefaults>;
   rueckmeldungenDerLeitungskraefte: EntityCrudApi<RueckmeldungenDerLeitungskraefte, RueckmeldungenDerLeitungskraefteDialogDefaults>;
   /** The display-ready array per entity: Enriched* where an enrich function
    *  exists, the raw array otherwise. One key per entity so no page has to
    *  know which is which. Reuse these; never re-enrich in the page. */
-  enriched: { standorte: Standorte[]; personen: Personen[]; fortbildungsantraege: EnrichedFortbildungsantraege[]; rueckmeldungenDerLeitungskraefte: EnrichedRueckmeldungenDerLeitungskraefte[] };
+  enriched: { personen: Personen[]; fortbildungsantraege: EnrichedFortbildungsantraege[]; rueckmeldungenDerLeitungskraefte: EnrichedRueckmeldungenDerLeitungskraefte[] };
 }
 
 export function useEntityCrud(data: EntityCrudData, options?: EntityCrudOptions): EntityCrud {
@@ -127,43 +122,11 @@ export function useEntityCrud(data: EntityCrudData, options?: EntityCrudOptions)
   // the platform's rights of the signed-in user (lib/permissions.ts) — unknown = allowed
   const perms = usePermissions();
   const refuse = () => { toast.error(t('perm_denied_title'), { description: t('perm_denied_desc') }); };
-  const [standorteDialog, setStandorteDialog] = useState<{ defaults?: StandorteDialogDefaults; editing?: Standorte } | null>(null);
   const [personenDialog, setPersonenDialog] = useState<{ defaults?: PersonenDialogDefaults; editing?: Personen } | null>(null);
   const [fortbildungsantraegeDialog, setFortbildungsantraegeDialog] = useState<{ defaults?: FortbildungsantraegeDialogDefaults; editing?: Fortbildungsantraege } | null>(null);
   const [rueckmeldungenDerLeitungskraefteDialog, setRueckmeldungenDerLeitungskraefteDialog] = useState<{ defaults?: RueckmeldungenDerLeitungskraefteDialogDefaults; editing?: RueckmeldungenDerLeitungskraefte } | null>(null);
   const enrichedFortbildungsantraege = useMemo(() => enrichFortbildungsantraege(data.fortbildungsantraege, { personenMap: data.personenMap }), [data.fortbildungsantraege, data.personenMap]);
   const enrichedRueckmeldungenDerLeitungskraefte = useMemo(() => enrichRueckmeldungenDerLeitungskraefte(data.rueckmeldungenDerLeitungskraefte, { fortbildungsantraegeMap: data.fortbildungsantraegeMap, personenMap: data.personenMap }), [data.rueckmeldungenDerLeitungskraefte, data.fortbildungsantraegeMap, data.personenMap]);
-
-  function detailStandorte(record: Standorte, push = false) {
-    const item: OverlayItem = { type: 'standorte', record };
-    if (push) overlay.push(item); else overlay.replace(item);
-  }
-
-  async function submitStandorte(fields: Standorte['fields']) {
-    const editing = standorteDialog?.editing;
-    if (editing) {
-      const prev = editing;
-      data.setStandorte(list => list.map(r => (r.record_id === editing.record_id ? { ...r, fields } : r)));
-      try {
-        await LivingAppsService.updateStandorteEntry(editing.record_id, fields);
-      } catch (err) {
-        data.fetchAll();
-        throw err;
-      }
-      undoToast(`${appLabel('standorte')} — ${t('crud_updated')}`, async () => {
-        data.setStandorte(list => list.map(r => (r.record_id === prev.record_id ? prev : r)));
-        try { await LivingAppsService.updateStandorteEntry(prev.record_id, prev.fields); } catch { data.fetchAll(); }
-      });
-      void syncDoorsAfterWrite('standorte', editing.record_id, fields as Record<string, unknown>);
-    } else {
-      const made = await LivingAppsService.createStandorteEntry(fields);
-      undoToast(`${appLabel('standorte')} — ${t('crud_created')}`);
-      // EF-51: a new parent record gets its pair of doors right away (the record's own link)
-      const madeId = (made as { id?: string; record_id?: string } | undefined)?.id ?? (made as { record_id?: string } | undefined)?.record_id;
-      if (madeId) void syncDoorsAfterWrite('standorte', madeId, fields as Record<string, unknown>).then(r => { if (!r.ok) toast.error(r.message ? `${t('door_failed')}: ${r.message}` : t('door_failed_later')); });
-      data.fetchAll();
-    }
-  }
 
   function detailPersonen(record: Personen, push = false) {
     const item: OverlayItem = { type: 'personen', record };
@@ -264,15 +227,6 @@ export function useEntityCrud(data: EntityCrudData, options?: EntityCrudOptions)
 
   const surfaces = (
     <>
-      <StandorteDialog
-        open={standorteDialog !== null}
-        onClose={() => setStandorteDialog(null)}
-        onSubmit={submitStandorte}
-        defaultValues={standorteDialog?.defaults}
-        recordId={standorteDialog?.editing?.record_id}
-        enablePhotoScan={AI_PHOTO_SCAN['Standorte']}
-        enablePhotoLocation={AI_PHOTO_LOCATION['Standorte']}
-      />
       <PersonenDialog
         open={personenDialog !== null}
         onClose={() => setPersonenDialog(null)}
@@ -309,16 +263,6 @@ export function useEntityCrud(data: EntityCrudData, options?: EntityCrudOptions)
         size={options?.size}
         footer={options?.footer}
         render={(top) => {
-          if (top.type === 'standorte') {
-            return (
-              <>
-                <RecordHeader title={displayNameOf('standorte', top.record.fields as Record<string, unknown>) || appLabel('standorte')} subtitle={undefined} />
-                <StandorteDetails
-                  record={top.record}
-                />
-              </>
-            );
-          }
           if (top.type === 'personen') {
             return (
               <>
@@ -370,7 +314,6 @@ export function useEntityCrud(data: EntityCrudData, options?: EntityCrudOptions)
           return null;
         }}
         canEdit={(top) => {
-          if (top.type === 'standorte') return perms.canWrite('standorte');
           if (top.type === 'personen') return perms.canWrite('personen');
           if (top.type === 'fortbildungsantraege') return perms.canWrite('fortbildungsantraege');
           if (top.type === 'rueckmeldungenDerLeitungskraefte') return perms.canWrite('rueckmeldungen_der_leitungskraefte');
@@ -378,7 +321,6 @@ export function useEntityCrud(data: EntityCrudData, options?: EntityCrudOptions)
         }}
         onEdit={(top) => {
           overlay.close();
-          if (top.type === 'standorte') setStandorteDialog({ editing: top.record, defaults: top.record.fields });
           if (top.type === 'personen') setPersonenDialog({ editing: top.record, defaults: top.record.fields });
           if (top.type === 'fortbildungsantraege') setFortbildungsantraegeDialog({ editing: top.record, defaults: top.record.fields });
           if (top.type === 'rueckmeldungenDerLeitungskraefte') setRueckmeldungenDerLeitungskraefteDialog({ editing: top.record, defaults: top.record.fields });
@@ -390,12 +332,6 @@ export function useEntityCrud(data: EntityCrudData, options?: EntityCrudOptions)
   return {
     overlay,
     surfaces,
-    standorte: {
-      openCreate: (defaults?: StandorteDialogDefaults) => (perms.canWrite('standorte') ? setStandorteDialog({ defaults }) : refuse()),
-      openEdit: (record: Standorte) => (perms.canWrite('standorte') ? setStandorteDialog({ editing: record, defaults: record.fields }) : refuse()),
-      openDetail: (record: Standorte) => detailStandorte(record, false),
-      canWrite: perms.canWrite('standorte'),
-    },
     personen: {
       openCreate: (defaults?: PersonenDialogDefaults) => (perms.canWrite('personen') ? setPersonenDialog({ defaults }) : refuse()),
       openEdit: (record: Personen) => (perms.canWrite('personen') ? setPersonenDialog({ editing: record, defaults: record.fields }) : refuse()),
@@ -414,6 +350,6 @@ export function useEntityCrud(data: EntityCrudData, options?: EntityCrudOptions)
       openDetail: (record: RueckmeldungenDerLeitungskraefte) => detailRueckmeldungenDerLeitungskraefte(record, false),
       canWrite: perms.canWrite('rueckmeldungen_der_leitungskraefte'),
     },
-    enriched: { standorte: data.standorte, personen: data.personen, fortbildungsantraege: enrichedFortbildungsantraege, rueckmeldungenDerLeitungskraefte: enrichedRueckmeldungenDerLeitungskraefte },
+    enriched: { personen: data.personen, fortbildungsantraege: enrichedFortbildungsantraege, rueckmeldungenDerLeitungskraefte: enrichedRueckmeldungenDerLeitungskraefte },
   };
 }

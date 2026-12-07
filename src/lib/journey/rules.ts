@@ -14,12 +14,11 @@ import { formatDate, formatDateTime } from '@/lib/formatters';
 import { policyLabel } from './policy';
 import { LOOKUP_OPTIONS } from '@/types/app';
 
-export type EntityKey = 'standorte' | 'personen' | 'fortbildungsantraege' | 'rueckmeldungen_der_leitungskraefte';
+export type EntityKey = 'personen' | 'fortbildungsantraege' | 'rueckmeldungen_der_leitungskraefte';
 
 /** The text fields of each entity — what a search may run over (generated;
  *  `never` for an entity without text of its own, e.g. a link table). */
 export interface StringFields {
-  "standorte": "bezeichnung";
   "personen": "vorname" | "nachname" | "email" | "abteilung";
   "fortbildungsantraege": "titel" | "veranstalter" | "ort" | "zielgruppe" | "ausschreibung_link" | "bemerkung" | "abrechnung_bemerkung";
   "rueckmeldungen_der_leitungskraefte": "kommentar";
@@ -30,7 +29,6 @@ export type StringFieldKey<E extends EntityKey> = E extends keyof StringFields ?
  *  `form.set` on one of these must carry its display name — at compile time
  *  (`StepForm.set`), because the review would otherwise show the id. */
 export interface RecordFields {
-  "standorte": never;
   "personen": never;
   "fortbildungsantraege": "antragsteller" | "leitungskraft";
   "rueckmeldungen_der_leitungskraefte": "antrag" | "leitungskraft";
@@ -98,13 +96,6 @@ export type Shape =
   | { kind: 'stock'; field: string };
 
 export const ENTITIES: Record<EntityKey, EntityInfo> = {
-  "standorte": {
-    "key": "standorte",
-    "appId": "6b043a989170fbb45cc768c5",
-    "label": "Standorte",
-    "pascal": "Standorte",
-    "single": "StandorteEntry"
-  },
   "personen": {
     "key": "personen",
     "appId": "6b043a9deed16d3125fbe8d9",
@@ -129,17 +120,6 @@ export const ENTITIES: Record<EntityKey, EntityInfo> = {
 };
 
 export const FIELD_RULES: Record<EntityKey, Record<string, FieldRule>> = {
-  "standorte": {
-    "bezeichnung": {
-      "key": "bezeichnung",
-      "fulltype": "string/text",
-      "kind": "text",
-      "required": true,
-      "label": "Standort",
-      "writable": true,
-      "maxLength": 4000
-    }
-  },
   "personen": {
     "vorname": {
       "key": "vorname",
@@ -593,7 +573,6 @@ export const FIELD_RULES: Record<EntityKey, Record<string, FieldRule>> = {
 };
 
 export const SHAPES: Record<EntityKey, Shape[]> = {
-  "standorte": [],
   "personen": [
     {
       "kind": "choice",
@@ -662,9 +641,6 @@ export const SHAPES: Record<EntityKey, Shape[]> = {
  *  enrichment makes for `<key>Name`. `useRecordSearch` resolves an applookup to
  *  this name (`ctx.ref('gast')` in `toItem`). */
 export const DISPLAY_FIELDS: Record<EntityKey, string[]> = {
-  "standorte": [
-    "bezeichnung"
-  ],
   "personen": [
     "vorname",
     "nachname"

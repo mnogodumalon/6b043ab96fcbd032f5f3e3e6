@@ -1792,14 +1792,6 @@ export const LABELS: Record<CoreLocale, LabelBundle> = {
   "de": {
     "appgroup": "Fortbildungsmanagement",
     "apps": {
-      "standorte": {
-        "name": "Standorte",
-        "app_id": "6b043a989170fbb45cc768c5",
-        "fields": {
-          "bezeichnung": "Standort"
-        },
-        "lookups": {}
-      },
       "personen": {
         "name": "Personen",
         "app_id": "6b043a9deed16d3125fbe8d9",
@@ -1909,16 +1901,8 @@ export const LABELS: Record<CoreLocale, LabelBundle> = {
   "en": {
     "appgroup": "Training Management",
     "apps": {
-      "standorte": {
-        "name": "Locations",
-        "app_id": "6b043a989170fbb45cc768c5",
-        "fields": {
-          "bezeichnung": "Location"
-        },
-        "lookups": {}
-      },
       "personen": {
-        "name": "Persons",
+        "name": "People",
         "app_id": "6b043a9deed16d3125fbe8d9",
         "fields": {
           "vorname": "First Name",
@@ -1930,7 +1914,7 @@ export const LABELS: Record<CoreLocale, LabelBundle> = {
         "lookups": {
           "rolle": {
             "leitungskraft": "Manager",
-            "sachbearbeitung": "Training Administration",
+            "sachbearbeitung": "Training Administrator",
             "mitarbeiter": "Employee",
             "sonstiges": "Other"
           }
@@ -1947,8 +1931,8 @@ export const LABELS: Record<CoreLocale, LabelBundle> = {
           "zielgruppe": "Target Group",
           "beginn": "Start",
           "ende": "End",
-          "arbeitsbefreiung_tage": "Work Release in Days",
-          "arbeitsbefreiung_stunden": "Work Release in Hours",
+          "arbeitsbefreiung_tage": "Time Off in Days",
+          "arbeitsbefreiung_stunden": "Time Off in Hours",
           "kosten_unterkunft_verpflegung": "Accommodation and Meals Costs (€)",
           "kursgebuehren": "Course Fees (€)",
           "fahrtkosten": "Travel Costs (€)",
@@ -1961,23 +1945,23 @@ export const LABELS: Record<CoreLocale, LabelBundle> = {
           "kategorie": "Training Category",
           "fortbildungstage": "Training Days (Days)",
           "fortbildungsstunden": "Training Hours",
-          "dienstbefreiung_tage": "Duty Release in Days",
-          "dienstbefreiung_stunden": "Duty Release in Hours",
+          "dienstbefreiung_tage": "Work Release in Days",
+          "dienstbefreiung_stunden": "Work Release in Hours",
           "kostenuebernahme": "Cost Coverage Amount (€)",
           "eigenanteil": "Personal Contribution (€)",
           "restanspruch_tage": "Remaining Training Days Entitlement (2 Years)",
           "beginn_zeitraum": "Start of 2-Year Period",
           "bemerkung": "Remark",
-          "genehmigt_am": "Approved on",
+          "genehmigt_am": "Approved On",
           "mitteilung_antragsteller": "Applicant Was Informed (incl. Remaining Training Days)",
           "tatsaechliche_kosten": "Actual Total Costs (€)",
           "abrechnung_datum": "Settlement Date",
           "abrechnung_bemerkung": "Settlement Remark",
-          "zahlungsart": "Payment Type",
+          "zahlungsart": "Payment Method",
           "zahlungsbetrag": "Payment Amount (€)",
           "zahlungseingang": "Payment Received or Made",
-          "zahlungseingang_datum": "Payment Receipt Date",
-          "abschluss_datum": "Process Completed on"
+          "zahlungseingang_datum": "Payment Received Date",
+          "abschluss_datum": "Process Completed On"
         },
         "lookups": {
           "status": {
@@ -1997,7 +1981,7 @@ export const LABELS: Record<CoreLocale, LabelBundle> = {
             "fachtag": "Professional Day"
           },
           "zahlungsart": {
-            "eigenanteil_anfordern": "Personal Contribution Is Requested",
+            "eigenanteil_anfordern": "Personal Contribution Will Be Requested",
             "restbetrag_ueberweisen": "Remaining Amount Will Be Transferred",
             "keine_zahlung": "No Payment Required"
           }

@@ -16,7 +16,6 @@
  * bare „Dieses Feld ist erforderlich".
  *
  * Required fields per entity (from the base view):
- *   - standorte: bezeichnung (Standort)
  *   - personen: vorname (Vorname), nachname (Nachname), rolle (Rolle)
  *   - fortbildungsantraege: antragsteller (Antragsteller/in), titel (Titel der Veranstaltung), veranstalter (Veranstalter), ort (Ort der Veranstaltung oder digitales Format), beginn (Beginn), ende (Ende), gesamtkosten (Gesamtkosten (€)), leitungskraft (Zuständige Leitungskraft), status (Status)
  *   - rueckmeldungen_der_leitungskraefte: antrag (Fortbildungsantrag), leitungskraft (Leitungskraft), entscheidung (Rückmeldung)
@@ -26,7 +25,6 @@ import { labelOf, type EntityKey } from './rules';
 
 /** The writable fields of each entity — the keys a message may address (generated). */
 export interface MessageFields {
-  "standorte": "bezeichnung";
   "personen": "vorname" | "nachname" | "email" | "rolle" | "abteilung";
   "fortbildungsantraege": "antragsteller" | "titel" | "veranstalter" | "ort" | "zielgruppe" | "beginn" | "ende" | "arbeitsbefreiung_tage" | "arbeitsbefreiung_stunden" | "kosten_unterkunft_verpflegung" | "kursgebuehren" | "fahrtkosten" | "gesamtkosten" | "ausschreibung" | "ausschreibung_link" | "leitungskraft" | "status" | "genehmigung_vorschlag" | "kategorie" | "fortbildungstage" | "fortbildungsstunden" | "dienstbefreiung_tage" | "dienstbefreiung_stunden" | "kostenuebernahme" | "eigenanteil" | "restanspruch_tage" | "beginn_zeitraum" | "bemerkung" | "genehmigt_am" | "mitteilung_antragsteller" | "tatsaechliche_kosten" | "abrechnung_datum" | "abrechnung_bemerkung" | "zahlungsart" | "zahlungsbetrag" | "zahlungseingang" | "zahlungseingang_datum" | "abschluss_datum";
   "rueckmeldungen_der_leitungskraefte": "antrag" | "leitungskraft" | "entscheidung" | "kommentar" | "datum";
@@ -36,7 +34,6 @@ export type MessageFieldKey<E extends EntityKey> = E extends keyof MessageFields
 export const REQUIRED_MESSAGES: { [E in EntityKey]?: Partial<Record<MessageFieldKey<E>, string>> } = {
   // <custom:messages>
   personen: { vorname: "Bitte den Vornamen eingeben.", nachname: "Bitte den Nachnamen eingeben.", rolle: "Bitte die Rolle wählen." },
-  standorte: { bezeichnung: "Bitte den Standort benennen." },
   fortbildungsantraege: { antragsteller: "Bitte die antragstellende Person auswählen.", titel: "Bitte den Titel der Veranstaltung eingeben.", veranstalter: "Bitte den Veranstalter eingeben.", ort: "Bitte den Ort oder das digitale Format eingeben.", beginn: "Bitte Beginn mit Uhrzeit wählen.", ende: "Bitte Ende mit Uhrzeit wählen.", gesamtkosten: "Bitte die Gesamtkosten eingeben.", leitungskraft: "Bitte die zuständige Leitungskraft auswählen.", status: "Bitte den Status wählen." },
   rueckmeldungen_der_leitungskraefte: { antrag: "Bitte einen Fortbildungsantrag auswählen.", leitungskraft: "Bitte eine Leitungskraft auswählen.", entscheidung: "Bitte Zustimmung, Rückfrage oder Kommentar wählen." },
   // </custom:messages>

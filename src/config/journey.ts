@@ -12,7 +12,6 @@
  * a plain date field pair is shown instead.
  *
  * Facts from the metadata — candidates, NOT decisions:
- *   - standorte: no date pair, no references
  *   - personen: lookups rolle[leitungskraft|sachbearbeitung|mitarbeiter|sonstiges]
  *   - fortbildungsantraege: date pairs beginn+ende · applookups antragsteller→personen, leitungskraft→personen · lookups status[beantragt|genehmigt|abgewiesen|abgeschlossen], genehmigung_vorschlag[ja|nein], kategorie[kategorie_1|kategorie_2|kategorie_3|fachtag], zahlungsart[eigenanteil_anfordern|restbetrag_ueberweisen|keine_zahlung]
  *   - rueckmeldungen_der_leitungskraefte: applookups antrag→fortbildungsantraege, leitungskraft→personen · lookups entscheidung[zustimmung|rueckfrage|kommentar]

@@ -18,7 +18,6 @@ type RawRecord = { record_id: string; fields: Record<string, unknown>; createdat
 type RawMutation = { record_id: string; fields?: Record<string, unknown>; created_at?: string | null };
 
 const listers: Record<EntityKey, () => Promise<RawRecord[]>> = {
-  'standorte': () => LivingAppsService.getStandorte() as Promise<RawRecord[]>,
   'personen': () => LivingAppsService.getPersonen() as Promise<RawRecord[]>,
   'fortbildungsantraege': () => LivingAppsService.getFortbildungsantraege() as Promise<RawRecord[]>,
   'rueckmeldungen_der_leitungskraefte': () => LivingAppsService.getRueckmeldungenDerLeitungskraefte() as Promise<RawRecord[]>,
@@ -26,28 +25,24 @@ const listers: Record<EntityKey, () => Promise<RawRecord[]>> = {
 
 /** The query/count half — the REST parameters the plain listers never send. */
 const queriers: Record<EntityKey, (q: RecordQuery) => Promise<RawRecord[]>> = {
-  'standorte': q => LivingAppsService.queryStandorte(q) as Promise<RawRecord[]>,
   'personen': q => LivingAppsService.queryPersonen(q) as Promise<RawRecord[]>,
   'fortbildungsantraege': q => LivingAppsService.queryFortbildungsantraege(q) as Promise<RawRecord[]>,
   'rueckmeldungen_der_leitungskraefte': q => LivingAppsService.queryRueckmeldungenDerLeitungskraefte(q) as Promise<RawRecord[]>,
 };
 
 const counters: Record<EntityKey, (filter?: string, signal?: AbortSignal) => Promise<number>> = {
-  'standorte': (filter, signal) => LivingAppsService.countStandorte(filter, signal),
   'personen': (filter, signal) => LivingAppsService.countPersonen(filter, signal),
   'fortbildungsantraege': (filter, signal) => LivingAppsService.countFortbildungsantraege(filter, signal),
   'rueckmeldungen_der_leitungskraefte': (filter, signal) => LivingAppsService.countRueckmeldungenDerLeitungskraefte(filter, signal),
 };
 
 const creators: Record<EntityKey, (fields: Record<string, unknown>) => Promise<RawMutation>> = {
-  'standorte': fields => LivingAppsService.createStandorteEntry(fields as never),
   'personen': fields => LivingAppsService.createPersonenEntry(fields as never),
   'fortbildungsantraege': fields => LivingAppsService.createFortbildungsantraegeEntry(fields as never),
   'rueckmeldungen_der_leitungskraefte': fields => LivingAppsService.createRueckmeldungenDerLeitungskraefteEntry(fields as never),
 };
 
 const updaters: Record<EntityKey, (id: string, fields: Record<string, unknown>) => Promise<RawMutation>> = {
-  'standorte': (id, fields) => LivingAppsService.updateStandorteEntry(id, fields as never),
   'personen': (id, fields) => LivingAppsService.updatePersonenEntry(id, fields as never),
   'fortbildungsantraege': (id, fields) => LivingAppsService.updateFortbildungsantraegeEntry(id, fields as never),
   'rueckmeldungen_der_leitungskraefte': (id, fields) => LivingAppsService.updateRueckmeldungenDerLeitungskraefteEntry(id, fields as never),

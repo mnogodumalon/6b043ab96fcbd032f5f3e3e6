@@ -51,9 +51,6 @@ There is NO `@/config/appIds`, no `@/config/lookupOptions` and no
 `@/lib/urlUtils` — APP_IDS and LOOKUP_OPTIONS come from `@/types/app`,
 createRecordUrl from the service. Note the lowercase `l` in the service path.
 
-- Standorte (standorte): bezeichnung!^[string/text] "Standort"
-  ≡ 0 records at build time
-  ⚙ getStandorte() · getStandorteEntry(id) · createStandorteEntry(fields) · updateStandorteEntry(id, fields) · deleteStandorteEntry(id) · queryStandorte({ filter, orderby, limit, offset, fields }) · countStandorte(filter?)
 - Personen (personen): vorname!^[string/text], nachname!^[string/text], email[string/email] "E-Mail", rolle![lookup/radio: leitungskraft|sachbearbeitung=Sachbearbeitung Fortbildung|mitarbeiter=Mitarbeiter*in|sonstiges], abteilung^[string/text]
   ≡ 16 records at build time
   ◈ rolle → choice (4 options, ChoiceGroup)

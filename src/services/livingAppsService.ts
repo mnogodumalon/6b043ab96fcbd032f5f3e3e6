@@ -3,7 +3,7 @@ import { APP_IDS, LOOKUP_OPTIONS, FIELD_TYPES, geoForWire } from '@/types/app';
 import { ensureUploadableImage } from '@/lib/ai';
 import { REST_URL, restFetch } from '@/lib/origin';
 import { reportFailedWrite } from '@/lib/sentry';
-import type { Standorte, Personen, Fortbildungsantraege, RueckmeldungenDerLeitungskraefte, CreateStandorte, CreatePersonen, CreateFortbildungsantraege, CreateRueckmeldungenDerLeitungskraefte } from '@/types/app';
+import type { Personen, Fortbildungsantraege, RueckmeldungenDerLeitungskraefte, CreatePersonen, CreateFortbildungsantraege, CreateRueckmeldungenDerLeitungskraefte } from '@/types/app';
 
 // Base Configuration — the host is a RUNTIME fact (lib/origin.ts):
 // a bundle copied to another LA instance must talk to THAT instance.
@@ -459,46 +459,6 @@ export async function getAppGroups(): Promise<AppGroupInfo[]> {
 }
 
 export class LivingAppsService {
-  // --- STANDORTE ---
-  static async getStandorte(): Promise<Standorte[]> {
-    const data = await callApi('GET', `/apps/${APP_IDS.STANDORTE}/records`);
-    const records = Object.entries(data).map(([id, rec]: [string, any]) => ({
-      record_id: id, ...rec,
-      createdat: rec.created_at ?? '', updatedat: rec.updated_at ?? null,
-    })) as Standorte[];
-    return hydrateRecords(records, 'standorte');
-  }
-  static async queryStandorte(q: RecordQuery = {}): Promise<Standorte[]> {
-    const data = await callApi('GET', `/apps/${APP_IDS.STANDORTE}/records${recordQueryString(q)}`, undefined, { signal: q.signal, silent: q.silent });
-    const records = Object.entries(data).map(([id, rec]: [string, any]) => ({
-      record_id: id, ...rec,
-      createdat: rec.created_at ?? '', updatedat: rec.updated_at ?? null,
-    })) as Standorte[];
-    return hydrateRecords(records, 'standorte');
-  }
-  static async countStandorte(filter?: string, signal?: AbortSignal): Promise<number> {
-    const data = await callApi('GET', `/apps/${APP_IDS.STANDORTE}/aggregate_records${recordQueryString({ filter })}${filter ? '&' : '?'}value=count()`, undefined, { signal, silent: true });
-    return parseAggregateCount(data);
-  }
-  static async getStandorteEntry(id: string): Promise<Standorte | undefined> {
-    const data = await callApi('GET', `/apps/${APP_IDS.STANDORTE}/records/${id}`);
-    const record = { record_id: data.id, ...data, createdat: data.created_at ?? '', updatedat: data.updated_at ?? null } as Standorte;
-    return hydrateRecords([record], 'standorte')[0];
-  }
-  static async createStandorteEntry(fields: CreateStandorte): Promise<MutationResult> {
-    const data = await callApi('POST', `/apps/${APP_IDS.STANDORTE}/records`, { fields: cleanFieldsForApi(fields as any, 'standorte') });
-    return { ...data, record_id: data.id };
-  }
-  static async updateStandorteEntry(id: string, fields: Partial<CreateStandorte>): Promise<MutationResult> {
-    const data = await callApi('PATCH', `/apps/${APP_IDS.STANDORTE}/records/${id}`, { fields: cleanFieldsForApi(fields as any, 'standorte') });
-    return { ...data, record_id: data.id };
-  }
-  static async deleteStandorteEntry(id: string) {
-    const out = await callApi('DELETE', `/apps/${APP_IDS.STANDORTE}/records/${id}`);
-    void import('@/lib/publicDoors').then(m => m.deleteDoorsAfterDelete('standorte', id)).catch(() => {});
-    return out;
-  }
-
   // --- PERSONEN ---
   static async getPersonen(): Promise<Personen[]> {
     const data = await callApi('GET', `/apps/${APP_IDS.PERSONEN}/records`);

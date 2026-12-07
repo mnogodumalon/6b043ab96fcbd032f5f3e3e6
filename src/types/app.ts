@@ -41,21 +41,6 @@ export interface AttachmentInput {
   active?: boolean;
 }
 
-export interface Standorte {
-  record_id: string;
-  /** The API field. */
-  created_at: string;
-  updated_at: string | null;
-  /** Alias of created_at, filled by the read helpers. The API sends
-   *  snake_case only — reading `createdat` off a raw record yields
-   *  undefined, which type-checks and then crashes at runtime. */
-  createdat: string;
-  updatedat: string | null;
-  fields: {
-    bezeichnung?: string;
-  };
-}
-
 export interface Personen {
   record_id: string;
   /** The API field. */
@@ -147,7 +132,6 @@ export interface RueckmeldungenDerLeitungskraefte {
 }
 
 export const APP_IDS = {
-  STANDORTE: '6b043a989170fbb45cc768c5',
   PERSONEN: '6b043a9deed16d3125fbe8d9',
   FORTBILDUNGSANTRAEGE: '6b043a9d28c5fd1c6f783c12',
   RUECKMELDUNGEN_DER_LEITUNGSKRAEFTE: '6b043a9e3e12b3dbe1c4e594',
@@ -178,9 +162,6 @@ export function lookupOption(app: string, field: string, key: string): LookupVal
 }
 
 export const FIELD_TYPES: Record<string, Record<string, string>> = {
-  'standorte': {
-    'bezeichnung': 'string/text',
-  },
   'personen': {
     'vorname': 'string/text',
     'nachname': 'string/text',
@@ -252,7 +233,6 @@ type StripLookup<T> = {
 };
 
 // Helper Types for creating new records (lookup fields as plain strings for API)
-export type CreateStandorte = StripLookup<Standorte['fields']>;
 export type CreatePersonen = StripLookup<Personen['fields']>;
 export type CreateFortbildungsantraege = StripLookup<Fortbildungsantraege['fields']>;
 export type CreateRueckmeldungenDerLeitungskraefte = StripLookup<RueckmeldungenDerLeitungskraefte['fields']>;

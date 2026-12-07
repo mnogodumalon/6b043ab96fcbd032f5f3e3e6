@@ -28,7 +28,7 @@
  *   useLiveRecord('buchungen', id)   // ONE record the same way (null while unknown)
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Standorte, Personen, Fortbildungsantraege, RueckmeldungenDerLeitungskraefte } from '@/types/app';
+import type { Personen, Fortbildungsantraege, RueckmeldungenDerLeitungskraefte } from '@/types/app';
 import { LivingAppsService, type RecordQuery } from '@/services/livingAppsService';
 import { Sentry } from '@/lib/sentry';
 
@@ -50,11 +50,10 @@ function reportLiveError(entity: string, query: string, err: Error): void {
   } catch { /* reporting never breaks the view */ }
 }
 
-export type LiveEntity = 'standorte' | 'personen' | 'fortbildungsantraege' | 'rueckmeldungen_der_leitungskraefte';
+export type LiveEntity = 'personen' | 'fortbildungsantraege' | 'rueckmeldungen_der_leitungskraefte';
 
 /** The row type of an entity — the same types useDashboardData hands out. */
 export type LiveRow<E extends LiveEntity> =
-  E extends 'standorte' ? Standorte :
   E extends 'personen' ? Personen :
   E extends 'fortbildungsantraege' ? Fortbildungsantraege :
   E extends 'rueckmeldungen_der_leitungskraefte' ? RueckmeldungenDerLeitungskraefte :
@@ -62,7 +61,6 @@ export type LiveRow<E extends LiveEntity> =
 
 type Loader = (q: RecordQuery) => Promise<{ record_id: string; fields: Record<string, unknown>; updatedat?: string | null }[]>;
 const LOADERS: Record<LiveEntity, Loader> = {
-  'standorte': q => LivingAppsService.queryStandorte(q) as unknown as ReturnType<Loader>,
   'personen': q => LivingAppsService.queryPersonen(q) as unknown as ReturnType<Loader>,
   'fortbildungsantraege': q => LivingAppsService.queryFortbildungsantraege(q) as unknown as ReturnType<Loader>,
   'rueckmeldungen_der_leitungskraefte': q => LivingAppsService.queryRueckmeldungenDerLeitungskraefte(q) as unknown as ReturnType<Loader>,

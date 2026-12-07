@@ -10,7 +10,7 @@ import { PlanNotice } from '@/components/PlanNotice';
 // src/i18n beobachtet das Attribut und LocaleGate remountet den Baum.
 import { t, appgroupLabel } from '@/i18n';
 
-const APP_ID = '6b043a989170fbb45cc768c5';
+const APP_ID = '6b043a9deed16d3125fbe8d9';
 const APPGROUP_ID = '6b043ab96fcbd032f5f3e3e6';
 
 const IS_EMBED = new URLSearchParams(window.location.search).has('embed') || window.navigator.userAgent.startsWith('LivingAppsMobile');

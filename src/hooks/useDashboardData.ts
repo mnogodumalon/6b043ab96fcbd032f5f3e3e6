@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import type { Standorte, Personen, Fortbildungsantraege, RueckmeldungenDerLeitungskraefte } from '@/types/app';
+import type { Personen, Fortbildungsantraege, RueckmeldungenDerLeitungskraefte } from '@/types/app';
 import { LivingAppsService } from '@/services/livingAppsService';
 import { t } from '@/i18n';
 
@@ -14,7 +14,7 @@ import { t } from '@/i18n';
  *  There is no other mechanism (no `__optimistic`, no `mutate`).
  */
 /** Entities this hook can load — the same keys the journey layer uses. */
-export type DashboardEntity = 'standorte' | 'personen' | 'fortbildungsantraege' | 'rueckmeldungen_der_leitungskraefte';
+export type DashboardEntity = 'personen' | 'fortbildungsantraege' | 'rueckmeldungen_der_leitungskraefte';
 
 /** Silent re-read interval from the plan (generated): visitors or tools add records. */
 const LIVE_MS = 0;
@@ -35,7 +35,6 @@ export function useDashboardData(options: DashboardDataOptions = {}) {
   // A string key, not the array: an inline `omit={['gaeste']}` is a new array
   // on every render and would restart the fetch forever.
   const omitKey = (options.omit ?? []).slice().sort().join('|');
-  const [standorte, setStandorte] = useState<Standorte[]>([]);
   const [personen, setPersonen] = useState<Personen[]>([]);
   const [fortbildungsantraege, setFortbildungsantraege] = useState<Fortbildungsantraege[]>([]);
   const [rueckmeldungenDerLeitungskraefte, setRueckmeldungenDerLeitungskraefte] = useState<RueckmeldungenDerLeitungskraefte[]>([]);
@@ -60,10 +59,9 @@ export function useDashboardData(options: DashboardDataOptions = {}) {
       failure = failure ?? s.reason;
       return null;
     };
-    { const rows = pick<Standorte>(0, 'standorte'); if (rows) setStandorte(rows); }
-    { const rows = pick<Personen>(1, 'personen'); if (rows) setPersonen(rows); }
-    { const rows = pick<Fortbildungsantraege>(2, 'fortbildungsantraege'); if (rows) setFortbildungsantraege(rows); }
-    { const rows = pick<RueckmeldungenDerLeitungskraefte>(3, 'rueckmeldungen_der_leitungskraefte'); if (rows) setRueckmeldungenDerLeitungskraefte(rows); }
+    { const rows = pick<Personen>(0, 'personen'); if (rows) setPersonen(rows); }
+    { const rows = pick<Fortbildungsantraege>(1, 'fortbildungsantraege'); if (rows) setFortbildungsantraege(rows); }
+    { const rows = pick<RueckmeldungenDerLeitungskraefte>(2, 'rueckmeldungen_der_leitungskraefte'); if (rows) setRueckmeldungenDerLeitungskraefte(rows); }
     forbiddenRef.current = denied;
     setForbidden(prev => (prev.join('|') === denied.join('|') ? prev : denied));
     return failure;
@@ -74,7 +72,6 @@ export function useDashboardData(options: DashboardDataOptions = {}) {
     const omit = new Set(omitKey ? omitKey.split('|') : []);
     try {
       const failure = settle(await Promise.allSettled([
-        omit.has('standorte') ? Promise.resolve([] as Standorte[]) : LivingAppsService.getStandorte(),
         omit.has('personen') ? Promise.resolve([] as Personen[]) : LivingAppsService.getPersonen(),
         omit.has('fortbildungsantraege') ? Promise.resolve([] as Fortbildungsantraege[]) : LivingAppsService.getFortbildungsantraege(),
         omit.has('rueckmeldungen_der_leitungskraefte') ? Promise.resolve([] as RueckmeldungenDerLeitungskraefte[]) : LivingAppsService.getRueckmeldungenDerLeitungskraefte(),
@@ -97,7 +94,6 @@ export function useDashboardData(options: DashboardDataOptions = {}) {
         // a failed list keeps its stale data out of the way: settle() only
         // replaces what loaded or was refused
         settle(await Promise.allSettled([
-          omit.has('standorte') ? Promise.resolve([] as Standorte[]) : LivingAppsService.getStandorte(),
           omit.has('personen') ? Promise.resolve([] as Personen[]) : LivingAppsService.getPersonen(),
           omit.has('fortbildungsantraege') ? Promise.resolve([] as Fortbildungsantraege[]) : LivingAppsService.getFortbildungsantraege(),
           omit.has('rueckmeldungen_der_leitungskraefte') ? Promise.resolve([] as RueckmeldungenDerLeitungskraefte[]) : LivingAppsService.getRueckmeldungenDerLeitungskraefte(),
@@ -121,7 +117,6 @@ export function useDashboardData(options: DashboardDataOptions = {}) {
     async function tick() {
       try {
         settle(await Promise.allSettled([
-          !only.has('standorte') ? Promise.reject(SKIP) : omit.has('standorte') ? Promise.resolve([] as Standorte[]) : LivingAppsService.getStandorte(),
           !only.has('personen') ? Promise.reject(SKIP) : omit.has('personen') ? Promise.resolve([] as Personen[]) : LivingAppsService.getPersonen(),
           !only.has('fortbildungsantraege') ? Promise.reject(SKIP) : omit.has('fortbildungsantraege') ? Promise.resolve([] as Fortbildungsantraege[]) : LivingAppsService.getFortbildungsantraege(),
           !only.has('rueckmeldungen_der_leitungskraefte') ? Promise.reject(SKIP) : omit.has('rueckmeldungen_der_leitungskraefte') ? Promise.resolve([] as RueckmeldungenDerLeitungskraefte[]) : LivingAppsService.getRueckmeldungenDerLeitungskraefte(),
@@ -152,7 +147,7 @@ export function useDashboardData(options: DashboardDataOptions = {}) {
     return m;
   }, [fortbildungsantraege]);
 
-  return { standorte, setStandorte, personen, setPersonen, fortbildungsantraege, setFortbildungsantraege, rueckmeldungenDerLeitungskraefte, setRueckmeldungenDerLeitungskraefte, loading, error, fetchAll, forbidden, personenMap, fortbildungsantraegeMap };
+  return { personen, setPersonen, fortbildungsantraege, setFortbildungsantraege, rueckmeldungenDerLeitungskraefte, setRueckmeldungenDerLeitungskraefte, loading, error, fetchAll, forbidden, personenMap, fortbildungsantraegeMap };
 }
 
 /** The hook's return — the `data` prop of DashboardOverview in the Ready-Wrapper form. */
