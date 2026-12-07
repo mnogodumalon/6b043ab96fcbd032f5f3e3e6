@@ -27,7 +27,6 @@ export default function StellungnahmeErfassenPage() {
       kostenuebernahme: 4, eigenanteil: 4,
       restanspruch_tage: 5, beginn_zeitraum: 5,
       bemerkung: 6,
-      weitere_leitungskraefte: 7,
     },
     items: {
       fortbildungsantraege: (r, ctx) => ({
@@ -35,11 +34,6 @@ export default function StellungnahmeErfassenPage() {
         title: fieldText(r, 'titel'),
         subtitle: ctx.ref('antragsteller'),
         status: fieldLookup(r, 'status') ?? undefined,
-      }),
-      weitere_leitungskraefte: r => ({
-        id: r.id,
-        title: `${fieldText(r, 'vorname')} ${fieldText(r, 'nachname')}`.trim(),
-        subtitle: fieldText(r, 'abteilung') || undefined,
       }),
     },
   });
@@ -54,7 +48,7 @@ export default function StellungnahmeErfassenPage() {
       draftKey={flow.draftKey}
       intro={{
         description: tx('Sichte den Antrag und erfasse deine Stellungnahme als Vorschlag.'),
-        needs: [tx('Den offenen Antrag'), tx('Mindestens drei weitere Leitungskräfte')],
+        needs: [tx('Den offenen Antrag')],
       }}
     >
       <WizardStep label={tx('Antrag')} description={tx('Welchen offenen Antrag möchtest du bewerten?')}>
@@ -102,21 +96,7 @@ export default function StellungnahmeErfassenPage() {
       <WizardStep label={tx('Bemerkung')} description={tx('Gibt es etwas, das die anderen Leitungskräfte wissen sollten?')}>
         <div className="space-y-4">
           <Bound form={f} name="bemerkung" rows={4} />
-          <StepNav onBack={() => setStep(5)} onNext={() => flow.validateStep(6)} nextStepLabel={tx('Leitungskräfte')} />
-        </div>
-      </WizardStep>
-
-      <WizardStep label={tx('Leitungskräfte')} description={tx('Wähle mindestens drei weitere Leitungskräfte für die Abstimmung.')}>
-        <div className="space-y-4">
-          <Field form={f} name="weitere_leitungskraefte">
-            <EntitySelectStep
-              {...flow.picks.weitere_leitungskraefte.select}
-              {...flow.pickMany('weitere_leitungskraefte')}
-              avatar="initials"
-              searchPlaceholder={tx('Name suchen …')}
-            />
-          </Field>
-          <StepNav onBack={() => setStep(6)} onNext={() => flow.validateStep(7)} nextStepLabel={tx('Prüfen')} />
+          <StepNav onBack={() => setStep(5)} onNext={() => flow.validateStep(6)} nextStepLabel={tx('Prüfen')} />
         </div>
       </WizardStep>
 

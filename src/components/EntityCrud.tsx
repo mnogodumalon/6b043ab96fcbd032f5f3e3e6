@@ -42,14 +42,14 @@
  * Overlay content per entity (the host renders these — you never compose
  * Details blocks yourself):
  *   standorte: bezeichnung
- *   personen: vorname, nachname, email, rolle, abteilung, standort  ·  ← fortbildungsantraege (list + contextual +) · ← fortbildungsantraege (list + contextual +) · ← fortbildungsantraege (list + contextual + + choose existing) · ← rueckmeldungen_der_leitungskraefte (list + contextual +)
+ *   personen: vorname, nachname, email, rolle, abteilung, standort  ·  ← fortbildungsantraege (list + contextual +) · ← fortbildungsantraege (list + contextual +) · ← rueckmeldungen_der_leitungskraefte (list + contextual +)
  *   fortbildungsantraege: antragsteller, titel, veranstalter, ort, zielgruppe, beginn, ende, arbeitsbefreiung_tage, …  ·  → personen · ← rueckmeldungen_der_leitungskraefte (list + contextual +)
  *   rueckmeldungen_der_leitungskraefte: antrag, leitungskraft, entscheidung, kommentar, datum  ·  → fortbildungsantraege · → personen
  */
 import { useState, useMemo, type ReactNode } from 'react';
 import type { Standorte, Personen, Fortbildungsantraege, RueckmeldungenDerLeitungskraefte } from '@/types/app';
 import { APP_IDS } from '@/types/app';
-import { LivingAppsService, createRecordUrl, extractRecordIds } from '@/services/livingAppsService';
+import { LivingAppsService, createRecordUrl } from '@/services/livingAppsService';
 import { enrichFortbildungsantraege, enrichRueckmeldungenDerLeitungskraefte } from '@/lib/enrich';
 import type { EnrichedFortbildungsantraege, EnrichedRueckmeldungenDerLeitungskraefte } from '@/types/enriched';
 import { useDashboardData } from '@/hooks/useDashboardData';
@@ -65,7 +65,6 @@ import { FortbildungsantraegeDialog, type FortbildungsantraegeDialogDefaults } f
 import { FortbildungsantraegeDetails } from '@/components/details/FortbildungsantraegeDetails';
 import { RueckmeldungenDerLeitungskraefteDialog, type RueckmeldungenDerLeitungskraefteDialogDefaults } from '@/components/dialogs/RueckmeldungenDerLeitungskraefteDialog';
 import { RueckmeldungenDerLeitungskraefteDetails } from '@/components/details/RueckmeldungenDerLeitungskraefteDetails';
-import { PickExistingDialog } from '@/components/PickExistingDialog';
 import { AI_PHOTO_SCAN, AI_PHOTO_LOCATION } from '@/config/ai-features';
 import { t, appLabel } from '@/i18n';
 import { undoToast } from '@/lib/polish';
@@ -132,8 +131,6 @@ export function useEntityCrud(data: EntityCrudData, options?: EntityCrudOptions)
   const [personenDialog, setPersonenDialog] = useState<{ defaults?: PersonenDialogDefaults; editing?: Personen } | null>(null);
   const [fortbildungsantraegeDialog, setFortbildungsantraegeDialog] = useState<{ defaults?: FortbildungsantraegeDialogDefaults; editing?: Fortbildungsantraege } | null>(null);
   const [rueckmeldungenDerLeitungskraefteDialog, setRueckmeldungenDerLeitungskraefteDialog] = useState<{ defaults?: RueckmeldungenDerLeitungskraefteDialogDefaults; editing?: RueckmeldungenDerLeitungskraefte } | null>(null);
-  // „Vorhandene wählen" für den Listenfeld-Rückbezug fortbildungsantraege.weitere_leitungskraefte → personen: hält die Hub-record_id.
-  const [pickPersonenFortbildungsantraegeWeitereLeitungskraefte, setPickPersonenFortbildungsantraegeWeitereLeitungskraefte] = useState<string | null>(null);
   const enrichedFortbildungsantraege = useMemo(() => enrichFortbildungsantraege(data.fortbildungsantraege, { personenMap: data.personenMap }), [data.fortbildungsantraege, data.personenMap]);
   const enrichedRueckmeldungenDerLeitungskraefte = useMemo(() => enrichRueckmeldungenDerLeitungskraefte(data.rueckmeldungenDerLeitungskraefte, { fortbildungsantraegeMap: data.fortbildungsantraegeMap, personenMap: data.personenMap }), [data.rueckmeldungenDerLeitungskraefte, data.fortbildungsantraegeMap, data.personenMap]);
 
@@ -197,28 +194,6 @@ export function useEntityCrud(data: EntityCrudData, options?: EntityCrudOptions)
       if (madeId) void syncDoorsAfterWrite('personen', madeId, fields as Record<string, unknown>).then(r => { if (!r.ok) toast.error(r.message ? `${t('door_failed')}: ${r.message}` : t('door_failed_later')); });
       data.fetchAll();
     }
-  }
-
-  // Link an EXISTING Fortbildungsantraege to the Personen hub: append the hub URL to the
-  // source's list field. Optimistic setter first, PATCH, undoToast counter-write.
-  async function linkPersonenFortbildungsantraegeWeitereLeitungskraefte(sourceId: string) {
-    const hub = pickPersonenFortbildungsantraegeWeitereLeitungskraefte;
-    const src = data.fortbildungsantraege.find(r => r.record_id === sourceId);
-    if (!hub || !src) return;
-    const ids = extractRecordIds(src.fields.weitere_leitungskraefte);
-    if (ids.includes(hub)) return;
-    const next = [...ids, hub].map(id => createRecordUrl(APP_IDS.PERSONEN, id));
-    data.setFortbildungsantraege(list => list.map(r => (r.record_id === sourceId ? { ...r, fields: { ...r.fields, weitere_leitungskraefte: next } } : r)));
-    try {
-      await LivingAppsService.updateFortbildungsantraegeEntry(sourceId, { weitere_leitungskraefte: next });
-    } catch (err) {
-      data.fetchAll();
-      throw err;
-    }
-    undoToast(`${appLabel('fortbildungsantraege')} — ${t('pick_linked')}`, async () => {
-      data.setFortbildungsantraege(list => list.map(r => (r.record_id === sourceId ? src : r)));
-      try { await LivingAppsService.updateFortbildungsantraegeEntry(sourceId, { weitere_leitungskraefte: src.fields.weitere_leitungskraefte }); } catch { data.fetchAll(); }
-    });
   }
 
   function detailFortbildungsantraege(record: Fortbildungsantraege, push = false) {
@@ -328,15 +303,6 @@ export function useEntityCrud(data: EntityCrudData, options?: EntityCrudOptions)
         enablePhotoScan={AI_PHOTO_SCAN['RueckmeldungenDerLeitungskraefte']}
         enablePhotoLocation={AI_PHOTO_LOCATION['RueckmeldungenDerLeitungskraefte']}
       />
-      <PickExistingDialog
-        open={pickPersonenFortbildungsantraegeWeitereLeitungskraefte !== null}
-        onClose={() => setPickPersonenFortbildungsantraegeWeitereLeitungskraefte(null)}
-        title={t('pick_title', { title: appLabel('fortbildungsantraege') })}
-        items={data.fortbildungsantraege
-          .filter(r => !extractRecordIds(r.fields.weitere_leitungskraefte).includes(pickPersonenFortbildungsantraegeWeitereLeitungskraefte ?? ''))
-          .map(r => ({ id: r.record_id, label: String(displayNameOf('fortbildungsantraege', r.fields as Record<string, unknown>) || appLabel('fortbildungsantraege')), hint: displayPart(r.fields.beginn) ? String(displayPart(r.fields.beginn)) : undefined }))}
-        onPick={linkPersonenFortbildungsantraegeWeitereLeitungskraefte}
-      />
       <RecordOverlayHost
         overlay={overlay}
         placement={options?.placement}
@@ -365,10 +331,6 @@ export function useEntityCrud(data: EntityCrudData, options?: EntityCrudOptions)
                   fortbildungsantraegeLeitungskraftList={data.fortbildungsantraege}
                   onOpenFortbildungsantraegeLeitungskraft={(r) => detailFortbildungsantraege(r, true)}
                   onAddFortbildungsantraegeLeitungskraft={perms.canWrite('fortbildungsantraege') ? () => setFortbildungsantraegeDialog({ defaults: { leitungskraft: createRecordUrl(APP_IDS.PERSONEN, top.record.record_id) } }) : undefined}
-                  fortbildungsantraegeWeitereLeitungskraefteList={data.fortbildungsantraege}
-                  onOpenFortbildungsantraegeWeitereLeitungskraefte={(r) => detailFortbildungsantraege(r, true)}
-                  onAddFortbildungsantraegeWeitereLeitungskraefte={perms.canWrite('fortbildungsantraege') ? () => setFortbildungsantraegeDialog({ defaults: { weitere_leitungskraefte: [createRecordUrl(APP_IDS.PERSONEN, top.record.record_id)] } }) : undefined}
-                  onPickFortbildungsantraegeWeitereLeitungskraefte={perms.canWrite('fortbildungsantraege') ? () => setPickPersonenFortbildungsantraegeWeitereLeitungskraefte(top.record.record_id) : undefined}
                   rueckmeldungenDerLeitungskraefteList={data.rueckmeldungenDerLeitungskraefte}
                   onOpenRueckmeldungenDerLeitungskraefte={(r) => detailRueckmeldungenDerLeitungskraefte(r, true)}
                   onAddRueckmeldungenDerLeitungskraefte={perms.canWrite('rueckmeldungen_der_leitungskraefte') ? () => setRueckmeldungenDerLeitungskraefteDialog({ defaults: { leitungskraft: createRecordUrl(APP_IDS.PERSONEN, top.record.record_id) } }) : undefined}

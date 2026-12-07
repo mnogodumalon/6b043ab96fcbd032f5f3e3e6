@@ -509,26 +509,6 @@
           "lookup_app": "https://my.living-apps.de/rest/v1/apps/6b043a9deed16d3125fbe8d9",
           "on_delete": null
         },
-        "weitere_leitungskraefte": {
-          "kind": "multipleapplookupselectcontrol",
-          "url": "https://my.living-apps.de/rest/v1/apps/6b043a9d28c5fd1c6f783c12/controls/weitere_leitungskraefte",
-          "identifier": "weitere_leitungskraefte",
-          "label": "Weitere Leitungskräfte (mindestens drei)",
-          "type": "multipleapplookup",
-          "subtype": "select",
-          "fulltype": "multipleapplookup/select",
-          "description": "Arbitrary number of referenced LivingApp records from the target lookup app 'Personen' with the id `6b043a9deed16d3125fbe8d9`.\n\nThe field value will be a list of valid record URLs in the form `https://my.living-apps.de/rest/v1/apps/6b043a9deed16d3125fbe8d9/records/<record-id>`.\n\nWhen writing, either pass record URLs through exactly as this API returned them, or send the portable relative form `/apps/6b043a9deed16d3125fbe8d9/records/<record-id>`. Other equivalent record-URL forms are accepted as well.\n\nDisplayed as a multi-select field in HTML pages.",
-          "required": false,
-          "in_list": false,
-          "in_mobile_list": false,
-          "in_text": false,
-          "in_structured_search": null,
-          "in_fulltext_search": false,
-          "in_expert_search": true,
-          "translations": null,
-          "lookup_app": "https://my.living-apps.de/rest/v1/apps/6b043a9deed16d3125fbe8d9",
-          "on_delete": null
-        },
         "status": {
           "kind": "lookupselectcontrol",
           "url": "https://my.living-apps.de/rest/v1/apps/6b043a9d28c5fd1c6f783c12/controls/status",

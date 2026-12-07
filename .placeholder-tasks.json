@@ -214,12 +214,6 @@
           "target_entity": "Personen"
         },
         {
-          "key": "weitere_leitungskraefte",
-          "label": "Weitere Leitungskräfte (mindestens drei)",
-          "type": "multipleapplookup/select",
-          "target_entity": "Personen"
-        },
-        {
           "key": "fortbildungstage",
           "label": "Fortbildungstage (Tage)",
           "type": "number"
@@ -393,13 +387,6 @@
             "label": "Zuständige Leitungskraft",
             "type": "applookup/select",
             "required": true,
-            "target_entity": "Personen"
-          },
-          {
-            "key": "weitere_leitungskraefte",
-            "label": "Weitere Leitungskräfte (mindestens drei)",
-            "type": "multipleapplookup/select",
-            "required": false,
             "target_entity": "Personen"
           },
           {

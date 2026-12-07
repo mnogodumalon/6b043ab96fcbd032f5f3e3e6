@@ -10,17 +10,16 @@
  *
  * YOU decide what a person notices, through the options:
  *   steps     which wizard step asks which field (default: one step per pick,
- *             then one for the typed fields, then "Prüfen" = step 4)
+ *             then one for the typed fields, then "Prüfen" = step 3)
  *   items     how a search hit is displayed per pick (title, subtitle, status …)
  *   initial   prefills for typed fields
  *   messages  the sentence for an empty required field, per field
  *
  *   const flow = useStellungnahmeErfassenFlow({
- *     steps: { fortbildungsantraege: 1, weitere_leitungskraefte: 2, bemerkung: 3, kategorie: 3, eigenanteil: 3, beginn_zeitraum: 3, fortbildungstage: 3, kostenuebernahme: 3, restanspruch_tage: 3, fortbildungsstunden: 3, dienstbefreiung_tage: 3, genehmigung_vorschlag: 3, dienstbefreiung_stunden: 3 },
- *     items: { weitere_leitungskraefte: r => ({ id: r.id, title: fieldText(r, 'vorname') }) },
+ *     steps: { fortbildungsantraege: 1, bemerkung: 2, kategorie: 2, eigenanteil: 2, beginn_zeitraum: 2, fortbildungstage: 2, kostenuebernahme: 2, restanspruch_tage: 2, fortbildungsstunden: 2, dienstbefreiung_tage: 2, genehmigung_vorschlag: 2, dienstbefreiung_stunden: 2, weitere_leitungskraefte: 2 },
+ *     items: { fortbildungsantraege: r => ({ id: r.id, title: fieldText(r, 'titel') }) },
  *   });
  *   <IntentWizardShell forms={flow.forms} draftKey={flow.draftKey} …>
- *     <EntitySelectStep {...flow.picks.weitere_leitungskraefte.select} {...flow.pickMany('weitere_leitungskraefte')} />
  *     // the record this flow changes: <EntitySelectStep {...flow.picks.fortbildungsantraege.select} {...flow.pick('fortbildungsantraege')} />
  *     <Bound form={flow.forms.fortbildungsantraege} name="bemerkung" />
  *     <Bound form={flow.forms.fortbildungsantraege} name="kategorie" />
@@ -33,6 +32,7 @@
  *     <Bound form={flow.forms.fortbildungsantraege} name="dienstbefreiung_tage" />
  *     <Bound form={flow.forms.fortbildungsantraege} name="genehmigung_vorschlag" />
  *     <Bound form={flow.forms.fortbildungsantraege} name="dienstbefreiung_stunden" />
+ *     <Bound form={flow.forms.fortbildungsantraege} name="weitere_leitungskraefte" />
  *     <StepNav onNext={() => flow.validateStep(n)} />
  *     {!flow.submit.done && <SummaryStep forms={flow.formList} submit={flow.submit} />}
  *     {flow.submit.result && <SuccessStep result={flow.submit.result} forms={flow.formList} submit={flow.submit} undo={flow.undo} />}
@@ -70,13 +70,11 @@ export interface StellungnahmeErfassenFlowOptions {
   messages?: Partial<Record<Key, string>>;
   /** How a search hit reads — the card's title/subtitle/status per pick. */
   items?: {
-    weitere_leitungskraefte?: (record: JourneyRecord, ctx: RefContext) => SelectItemLike;
     fortbildungsantraege?: (record: JourneyRecord, ctx: RefContext) => SelectItemLike;
   };
   /** A page-side narrowing per pick, on top of the plan's filter (J-3): the
    *  questions of the picked event, the open ones — `r => fieldRef(r, 'veranstaltung') === eventId`. */
   where?: {
-    weitere_leitungskraefte?: (record: JourneyRecord) => boolean;
     fortbildungsantraege?: (record: JourneyRecord) => boolean;
   };
   /** The plan's checks BEFORE the write (custom-block spec, step 2: they had no way into the send — the page may
@@ -84,11 +82,11 @@ export interface StellungnahmeErfassenFlowOptions {
   check?: (ctx: PlanContext) => Promise<string | null | undefined> | string | null | undefined;
 }
 
-const DEFAULT_STEPS: Record<string, number> = {"beginn_zeitraum": 3, "bemerkung": 3, "dienstbefreiung_stunden": 3, "dienstbefreiung_tage": 3, "eigenanteil": 3, "fortbildungsantraege": 1, "fortbildungsstunden": 3, "fortbildungstage": 3, "genehmigung_vorschlag": 3, "kategorie": 3, "kostenuebernahme": 3, "restanspruch_tage": 3, "weitere_leitungskraefte": 2};
+const DEFAULT_STEPS: Record<string, number> = {"beginn_zeitraum": 2, "bemerkung": 2, "dienstbefreiung_stunden": 2, "dienstbefreiung_tage": 2, "eigenanteil": 2, "fortbildungsantraege": 1, "fortbildungsstunden": 2, "fortbildungstage": 2, "genehmigung_vorschlag": 2, "kategorie": 2, "kostenuebernahme": 2, "restanspruch_tage": 2, "weitere_leitungskraefte": 2};
 /** The door a page of this flow reads through — one stable object, no write on it. */
 const flowReadPort = readOnly(servicePort);
 
-export const STELLUNGNAHMEERFASSEN_REVIEW_STEP = 4;
+export const STELLUNGNAHMEERFASSEN_REVIEW_STEP = 3;
 // a label of the plan in the page's language
 function labelIn(m: Record<string, string>): string {
   const l = (typeof document !== 'undefined' ? document.documentElement.lang : '') || 'de';
@@ -155,13 +153,6 @@ export function useStellungnahmeErfassenFlow(options: StellungnahmeErfassenFlowO
   // render time, so a change works on the running application.
   usePolicyVersion();
   const searches = {
-    weitere_leitungskraefte: useRecordSearch(servicePort, 'personen', withPickPolicy('weitere_leitungskraefte', {
-      searchFields: ["vorname", "nachname", "abteilung"] as never,
-      filter: "r.v_rolle == 'leitungskraft'",
-      where: (r: JourneyRecord) => ((fieldLookup(r, "rolle")?.key ?? null) === "leitungskraft") && (options.where?.weitere_leitungskraefte?.(r) ?? true),
-      toItem: options.items?.weitere_leitungskraefte as never,
-      claim: 'fortbildungsantraege.weitere_leitungskraefte',
-    })),
     fortbildungsantraege: useRecordSearch(servicePort, 'fortbildungsantraege', withPickPolicy('fortbildungsantraege', {
       searchFields: ["titel"] as never,
       filter: "r.v_status == 'antrag_gestellt' or r.v_status == 'stellungnahme' or r.v_status == 'ueberarbeitung'",
@@ -179,7 +170,6 @@ export function useStellungnahmeErfassenFlow(options: StellungnahmeErfassenFlowO
     w => whereSentence(w, f => labelOf(entity, f), (f, v) => optionsOf(entity, f).find(o => o.key === String(v))?.label ?? String(v)),
     `#/verwaltung/anwendung?line=intent:stellungnahme-erfassen:read:${entity}`);
   const picks = {
-    weitere_leitungskraefte: { ...searches.weitere_leitungskraefte, select: { ...searches.weitere_leitungskraefte.select, create: false as boolean, hint: hintFor('weitere_leitungskraefte', 'personen', {"conditions": [{"field": "rolle", "op": "eq", "value": "leitungskraft"}], "mode": "all"} as PickWhere | null) } },
     fortbildungsantraege: { ...searches.fortbildungsantraege, select: { ...searches.fortbildungsantraege.select, create: false as boolean, hint: hintFor('fortbildungsantraege', 'fortbildungsantraege', {"conditions": [{"field": "status", "op": "eq", "value": "antrag_gestellt"}, {"field": "status", "op": "eq", "value": "stellungnahme"}, {"field": "status", "op": "eq", "value": "ueberarbeitung"}], "mode": "any"} as PickWhere | null) } },
   };
 
@@ -235,19 +225,7 @@ export function useStellungnahmeErfassenFlow(options: StellungnahmeErfassenFlowO
     { const v = linkedParams.get('dienstbefreiung_tage'); if (v !== null && isEmptyValue(fortbildungsantraege.get('dienstbefreiung_tage'))) (fortbildungsantraege.set as (k: string, v: unknown) => void)('dienstbefreiung_tage', coerce(fortbildungsantraege, 'dienstbefreiung_tage', v)); }
     { const v = linkedParams.get('genehmigung_vorschlag'); if (v !== null && isEmptyValue(fortbildungsantraege.get('genehmigung_vorschlag'))) (fortbildungsantraege.set as (k: string, v: unknown) => void)('genehmigung_vorschlag', coerce(fortbildungsantraege, 'genehmigung_vorschlag', v)); }
     { const v = linkedParams.get('dienstbefreiung_stunden'); if (v !== null && isEmptyValue(fortbildungsantraege.get('dienstbefreiung_stunden'))) (fortbildungsantraege.set as (k: string, v: unknown) => void)('dienstbefreiung_stunden', coerce(fortbildungsantraege, 'dienstbefreiung_stunden', v)); }
-    {
-      const cur = forms.fortbildungsantraege.get('weitere_leitungskraefte');
-      const fromLink = linkedParams.get('weitere_leitungskraefte');
-      const unnamed = typeof cur === 'string' && cur !== '' && !forms.fortbildungsantraege.labels[cur] ? cur : null;
-      const id = fromLink && isEmptyValue(cur) ? fromLink : unnamed;
-      if (id) void servicePort.get('personen', id).then(rec => {
-        if (!on || !rec) return;
-        picks.weitere_leitungskraefte.adopt(rec);
-        const name = picks.weitere_leitungskraefte.labelOf(rec.id) ?? rec.id;
-        forms.fortbildungsantraege.remember(rec.id, name);
-        (forms.fortbildungsantraege.set as (k: string, v: unknown, l?: string) => void)('weitere_leitungskraefte', [rec.id], name);
-      }).catch(() => undefined);
-    }
+    { const v = linkedParams.get('weitere_leitungskraefte'); if (v !== null && isEmptyValue(fortbildungsantraege.get('weitere_leitungskraefte'))) (fortbildungsantraege.set as (k: string, v: unknown) => void)('weitere_leitungskraefte', coerce(fortbildungsantraege, 'weitere_leitungskraefte', v)); }
     return () => { on = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per link
   }, []);
@@ -260,7 +238,7 @@ export function useStellungnahmeErfassenFlow(options: StellungnahmeErfassenFlowO
       onSelect: (id: string) => {
         setFortbildungsantraegeTargetId(id);
         const rec = picks.fortbildungsantraege.recordOf(id);
-        if (rec) fortbildungsantraege.reset({ bemerkung: fieldText(rec, "bemerkung"), kategorie: fieldLookup(rec, "kategorie")?.key, eigenanteil: fieldNumber(rec, "eigenanteil"), beginn_zeitraum: fieldDate(rec, "beginn_zeitraum"), fortbildungstage: fieldNumber(rec, "fortbildungstage"), kostenuebernahme: fieldNumber(rec, "kostenuebernahme"), restanspruch_tage: fieldNumber(rec, "restanspruch_tage"), fortbildungsstunden: fieldNumber(rec, "fortbildungsstunden"), dienstbefreiung_tage: fieldNumber(rec, "dienstbefreiung_tage"), genehmigung_vorschlag: fieldLookup(rec, "genehmigung_vorschlag")?.key, dienstbefreiung_stunden: fieldNumber(rec, "dienstbefreiung_stunden"), });
+        if (rec) fortbildungsantraege.reset({ bemerkung: fieldText(rec, "bemerkung"), kategorie: fieldLookup(rec, "kategorie")?.key, eigenanteil: fieldNumber(rec, "eigenanteil"), beginn_zeitraum: fieldDate(rec, "beginn_zeitraum"), fortbildungstage: fieldNumber(rec, "fortbildungstage"), kostenuebernahme: fieldNumber(rec, "kostenuebernahme"), restanspruch_tage: fieldNumber(rec, "restanspruch_tage"), fortbildungsstunden: fieldNumber(rec, "fortbildungsstunden"), dienstbefreiung_tage: fieldNumber(rec, "dienstbefreiung_tage"), genehmigung_vorschlag: fieldLookup(rec, "genehmigung_vorschlag")?.key, dienstbefreiung_stunden: fieldNumber(rec, "dienstbefreiung_stunden"), weitere_leitungskraefte: fieldText(rec, "weitere_leitungskraefte"), });
         // survives a reload: in the draft's side data, and as `?record=` in the address (J-8)
         writeJourneyExtra('stellungnahme-erfassen', 'target:fortbildungsantraege', id);
         mirrorRecordParam(id);

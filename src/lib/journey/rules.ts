@@ -32,7 +32,7 @@ export type StringFieldKey<E extends EntityKey> = E extends keyof StringFields ?
 export interface RecordFields {
   "standorte": never;
   "personen": never;
-  "fortbildungsantraege": "antragsteller" | "leitungskraft" | "weitere_leitungskraefte";
+  "fortbildungsantraege": "antragsteller" | "leitungskraft";
   "rueckmeldungen_der_leitungskraefte": "antrag" | "leitungskraft";
 }
 export type RecordFieldKey<E extends EntityKey> = E extends keyof RecordFields ? RecordFields[E] : never;
@@ -351,16 +351,6 @@ export const FIELD_RULES: Record<EntityKey, Record<string, FieldRule>> = {
       "targetAppId": "6b043a9deed16d3125fbe8d9",
       "targetEntity": "personen"
     },
-    "weitere_leitungskraefte": {
-      "key": "weitere_leitungskraefte",
-      "fulltype": "multipleapplookup/select",
-      "kind": "multirecord",
-      "required": false,
-      "label": "Weitere Leitungskräfte (mindestens drei)",
-      "writable": true,
-      "targetAppId": "6b043a9deed16d3125fbe8d9",
-      "targetEntity": "personen"
-    },
     "status": {
       "key": "status",
       "fulltype": "lookup/select",
@@ -664,11 +654,6 @@ export const SHAPES: Record<EntityKey, Shape[]> = {
     {
       "kind": "record",
       "field": "leitungskraft",
-      "targetEntity": "personen"
-    },
-    {
-      "kind": "record",
-      "field": "weitere_leitungskraefte",
       "targetEntity": "personen"
     }
   ],

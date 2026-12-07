@@ -3,7 +3,6 @@ import type { Fortbildungsantraege, RueckmeldungenDerLeitungskraefte } from './a
 export type EnrichedFortbildungsantraege = Fortbildungsantraege & {
   antragstellerName: string;
   leitungskraftName: string;
-  weitere_leitungskraefteName: string;
 };
 
 export type EnrichedRueckmeldungenDerLeitungskraefte = RueckmeldungenDerLeitungskraefte & {

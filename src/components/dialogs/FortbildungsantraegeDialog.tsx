@@ -16,7 +16,7 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import type { Fortbildungsantraege, Personen, LookupValue, CreateFortbildungsantraege } from '@/types/app';
 import { APP_IDS, LOOKUP_OPTIONS } from '@/types/app';
-import { extractRecordId, createRecordUrl, cleanFieldsForApi, extractRecordIds, uploadFile, getUserProfile, LivingAppsService } from '@/services/livingAppsService';
+import { extractRecordId, createRecordUrl, cleanFieldsForApi, uploadFile, getUserProfile, LivingAppsService } from '@/services/livingAppsService';
 import {
   Dialog, DialogContent, DialogHeader,
   DialogTitle, DialogFooter,
@@ -32,7 +32,7 @@ import { requiredMessage } from '@/lib/journey/messages';
 import { displayNameOf } from '@/lib/journey/rules';
 import { t, appLabel, fieldLabel, lookupLabel, localeTag, CURRENCY } from '@/i18n';
 import { Textarea } from '@/components/ui/textarea';
-import { Combobox, MultiCombobox } from '@/components/Combobox';
+import { Combobox } from '@/components/Combobox';
 import { PersonenDialog } from '@/components/dialogs/PersonenDialog';
 import { DatePicker } from '@/components/DatePicker';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -75,7 +75,6 @@ const NORMALIZE_LOOKUPS: Record<string, readonly { key: string; label: string }[
 const NORMALIZE_APPLOOKUPS: Record<string, string> = {
   antragsteller: APP_IDS.PERSONEN,
   leitungskraft: APP_IDS.PERSONEN,
-  weitere_leitungskraefte: APP_IDS.PERSONEN,
 };
 function normalizeDefaults(values: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = { ...values };
@@ -160,9 +159,8 @@ export function FortbildungsantraegeDialog({ open, onClose, onSubmit, defaultVal
     lookupLists: {
       'antragsteller': personenList,
       'leitungskraft': personenList,
-      'weitere_leitungskraefte': personenList,
     },
-  }), [personenList, personenList, personenList, ]);
+  }), [personenList, personenList, ]);
   const computedValues = useMemo<Record<string, number | null>>(() => {
     let out: Record<string, number | null> = {};
     const entries = Object.entries(formEnhancements.computed);
@@ -280,7 +278,6 @@ export function FortbildungsantraegeDialog({ open, onClose, onSubmit, defaultVal
       }
       contextParts.push(`<available-records field="antragsteller" entity="Personen">\n${JSON.stringify(personenList.map(r => ({ record_id: r.record_id, ...r.fields })), null, 2)}\n</available-records>`);
       contextParts.push(`<available-records field="leitungskraft" entity="Personen">\n${JSON.stringify(personenList.map(r => ({ record_id: r.record_id, ...r.fields })), null, 2)}\n</available-records>`);
-      contextParts.push(`<available-records field="weitere_leitungskraefte" entity="Personen">\n${JSON.stringify(personenList.map(r => ({ record_id: r.record_id, ...r.fields })), null, 2)}\n</available-records>`);
       if (usePersonalInfo) {
         try {
           const profile = await getUserProfile();
@@ -290,7 +287,7 @@ export function FortbildungsantraegeDialog({ open, onClose, onSubmit, defaultVal
         }
       }
       const photoContext = contextParts.length ? contextParts.join('\n') : undefined;
-      const schema = `{\n  "antragsteller": string | null, // Display name from Personen (see <available-records>)\n  "titel": string | null, // Titel der Veranstaltung\n  "veranstalter": string | null, // Veranstalter\n  "ort": string | null, // Ort der Veranstaltung oder digitales Format\n  "zielgruppe": string | null, // Zielgruppe\n  "beginn": string | null, // YYYY-MM-DDTHH:MM\n  "ende": string | null, // YYYY-MM-DDTHH:MM\n  "arbeitsbefreiung_tage": number | null, // Arbeitsbefreiung in Tagen\n  "arbeitsbefreiung_stunden": number | null, // Arbeitsbefreiung in Stunden\n  "kosten_unterkunft_verpflegung": number | null, // Kosten Unterkunft und Verpflegung (€)\n  "kursgebuehren": number | null, // Kursgebühren (€)\n  "fahrtkosten": number | null, // Fahrtkosten (€)\n  "gesamtkosten": number | null, // Gesamtkosten (€)\n  "ausschreibung_link": string | null, // Link zur Ausschreibung\n  "leitungskraft": string | null, // Display name from Personen (see <available-records>)\n  "weitere_leitungskraefte": string[] | null, // Display names from Personen, one per referenced record (see <available-records>)\n  "status": LookupValue | null, // Status (select one key: "beantragt" | "genehmigt" | "abgewiesen" | "abgeschlossen") mapping: beantragt=Beantragt, genehmigt=Genehmigt, abgewiesen=Abgewiesen, abgeschlossen=Abgeschlossen\n  "genehmigung_vorschlag": LookupValue | null, // Genehmigung (select one key: "ja" | "nein") mapping: ja=Ja, nein=Nein\n  "kategorie": LookupValue | null, // Fortbildungskategorie (select one key: "kategorie_1" | "kategorie_2" | "kategorie_3" | "fachtag") mapping: kategorie_1=Kategorie 1, kategorie_2=Kategorie 2, kategorie_3=Kategorie 3, fachtag=Fachtag\n  "fortbildungstage": number | null, // Fortbildungstage (Tage)\n  "fortbildungsstunden": number | null, // Fortbildungsstunden\n  "dienstbefreiung_tage": number | null, // Dienstbefreiung in Tagen\n  "dienstbefreiung_stunden": number | null, // Dienstbefreiung in Stunden\n  "kostenuebernahme": number | null, // Kostenübernahme in Höhe von (€)\n  "eigenanteil": number | null, // Eigenanteil (€)\n  "restanspruch_tage": number | null, // Restanspruch Fortbildungstage (2 Jahre)\n  "beginn_zeitraum": string | null, // YYYY-MM-DD\n  "bemerkung": string | null, // Bemerkung\n  "genehmigt_am": string | null, // YYYY-MM-DD\n  "mitteilung_antragsteller": boolean | null, // Antragsteller/in wurde informiert (inkl. verbleibender Fortbildungstage)\n  "tatsaechliche_kosten": number | null, // Tatsächliche Gesamtkosten (€)\n  "abrechnung_datum": string | null, // YYYY-MM-DD\n  "abrechnung_bemerkung": string | null, // Bemerkung zur Abrechnung\n  "zahlungsart": LookupValue | null, // Zahlungsart (select one key: "eigenanteil_anfordern" | "restbetrag_ueberweisen" | "keine_zahlung") mapping: eigenanteil_anfordern=Eigenanteil wird angefordert, restbetrag_ueberweisen=Restbetrag wird überwiesen, keine_zahlung=Keine Zahlung nötig\n  "zahlungsbetrag": number | null, // Zahlungsbetrag (€)\n  "zahlungseingang": boolean | null, // Zahlung eingegangen bzw. erfolgt\n  "zahlungseingang_datum": string | null, // YYYY-MM-DD\n  "abschluss_datum": string | null, // YYYY-MM-DD\n}`;
+      const schema = `{\n  "antragsteller": string | null, // Display name from Personen (see <available-records>)\n  "titel": string | null, // Titel der Veranstaltung\n  "veranstalter": string | null, // Veranstalter\n  "ort": string | null, // Ort der Veranstaltung oder digitales Format\n  "zielgruppe": string | null, // Zielgruppe\n  "beginn": string | null, // YYYY-MM-DDTHH:MM\n  "ende": string | null, // YYYY-MM-DDTHH:MM\n  "arbeitsbefreiung_tage": number | null, // Arbeitsbefreiung in Tagen\n  "arbeitsbefreiung_stunden": number | null, // Arbeitsbefreiung in Stunden\n  "kosten_unterkunft_verpflegung": number | null, // Kosten Unterkunft und Verpflegung (€)\n  "kursgebuehren": number | null, // Kursgebühren (€)\n  "fahrtkosten": number | null, // Fahrtkosten (€)\n  "gesamtkosten": number | null, // Gesamtkosten (€)\n  "ausschreibung_link": string | null, // Link zur Ausschreibung\n  "leitungskraft": string | null, // Display name from Personen (see <available-records>)\n  "status": LookupValue | null, // Status (select one key: "beantragt" | "genehmigt" | "abgewiesen" | "abgeschlossen") mapping: beantragt=Beantragt, genehmigt=Genehmigt, abgewiesen=Abgewiesen, abgeschlossen=Abgeschlossen\n  "genehmigung_vorschlag": LookupValue | null, // Genehmigung (select one key: "ja" | "nein") mapping: ja=Ja, nein=Nein\n  "kategorie": LookupValue | null, // Fortbildungskategorie (select one key: "kategorie_1" | "kategorie_2" | "kategorie_3" | "fachtag") mapping: kategorie_1=Kategorie 1, kategorie_2=Kategorie 2, kategorie_3=Kategorie 3, fachtag=Fachtag\n  "fortbildungstage": number | null, // Fortbildungstage (Tage)\n  "fortbildungsstunden": number | null, // Fortbildungsstunden\n  "dienstbefreiung_tage": number | null, // Dienstbefreiung in Tagen\n  "dienstbefreiung_stunden": number | null, // Dienstbefreiung in Stunden\n  "kostenuebernahme": number | null, // Kostenübernahme in Höhe von (€)\n  "eigenanteil": number | null, // Eigenanteil (€)\n  "restanspruch_tage": number | null, // Restanspruch Fortbildungstage (2 Jahre)\n  "beginn_zeitraum": string | null, // YYYY-MM-DD\n  "bemerkung": string | null, // Bemerkung\n  "genehmigt_am": string | null, // YYYY-MM-DD\n  "mitteilung_antragsteller": boolean | null, // Antragsteller/in wurde informiert (inkl. verbleibender Fortbildungstage)\n  "tatsaechliche_kosten": number | null, // Tatsächliche Gesamtkosten (€)\n  "abrechnung_datum": string | null, // YYYY-MM-DD\n  "abrechnung_bemerkung": string | null, // Bemerkung zur Abrechnung\n  "zahlungsart": LookupValue | null, // Zahlungsart (select one key: "eigenanteil_anfordern" | "restbetrag_ueberweisen" | "keine_zahlung") mapping: eigenanteil_anfordern=Eigenanteil wird angefordert, restbetrag_ueberweisen=Restbetrag wird überwiesen, keine_zahlung=Keine Zahlung nötig\n  "zahlungsbetrag": number | null, // Zahlungsbetrag (€)\n  "zahlungseingang": boolean | null, // Zahlung eingegangen bzw. erfolgt\n  "zahlungseingang_datum": string | null, // YYYY-MM-DD\n  "abschluss_datum": string | null, // YYYY-MM-DD\n}`;
       const raw = await extractFromInput<Record<string, unknown>>(schema, {
         dataUri: uri,
         userText: aiText.trim() || undefined,
@@ -303,7 +300,7 @@ export function FortbildungsantraegeDialog({ open, onClose, onSubmit, defaultVal
           const n = name.toLowerCase().trim();
           return candidates.some(c => c.toLowerCase().includes(n) || n.includes(c.toLowerCase()));
         }
-        const applookupKeys = new Set<string>(["antragsteller", "leitungskraft", "weitere_leitungskraefte"]);
+        const applookupKeys = new Set<string>(["antragsteller", "leitungskraft"]);
         for (const [k, v] of Object.entries(raw)) {
           if (applookupKeys.has(k)) continue;
           if (v != null) merged[k] = v;
@@ -317,14 +314,6 @@ export function FortbildungsantraegeDialog({ open, onClose, onSubmit, defaultVal
         if (leitungskraftName) {
           const leitungskraftMatch = personenList.find(r => matchName(leitungskraftName!, [[r.fields.vorname ?? '', r.fields.nachname ?? ''].filter(Boolean).join(' ')]));
           if (leitungskraftMatch) merged['leitungskraft'] = createRecordUrl(APP_IDS.PERSONEN, leitungskraftMatch.record_id);
-        }
-        const weitere_leitungskraefteNames = raw['weitere_leitungskraefte'];
-        if (Array.isArray(weitere_leitungskraefteNames) && weitere_leitungskraefteNames.length > 0) {
-          const weitere_leitungskraefteUrls = (weitere_leitungskraefteNames as unknown[])
-            .map(n => personenList.find(r => matchName(String(n), [[r.fields.vorname ?? '', r.fields.nachname ?? ''].filter(Boolean).join(' ')])))
-            .filter((r): r is NonNullable<typeof r> => Boolean(r))
-            .map(r => createRecordUrl(APP_IDS.PERSONEN, r.record_id));
-          if (weitere_leitungskraefteUrls.length > 0) merged['weitere_leitungskraefte'] = weitere_leitungskraefteUrls;
         }
         return merged as Partial<Fortbildungsantraege['fields']>;
       });
@@ -688,23 +677,6 @@ export function FortbildungsantraegeDialog({ open, onClose, onSubmit, defaultVal
         {showErrors && !fields.leitungskraft && (
           <p className="text-xs text-destructive mt-1" role="alert">{requiredMessage('fortbildungsantraege', 'leitungskraft')}</p>
         )}
-      </div>
-    ),
-    'weitere_leitungskraefte': (
-      <div key="weitere_leitungskraefte" className="space-y-1.5">
-        <Label htmlFor="weitere_leitungskraefte">{labelFor('weitere_leitungskraefte')}</Label>
-        <MultiCombobox
-          id="weitere_leitungskraefte"
-          placeholder=""
-          items={personenListAll.map(r => ({
-            id: r.record_id,
-            label: displayNameOf('personen', r.fields as Record<string, unknown>) || r.record_id,
-          }))}
-          values={extractRecordIds(fields.weitere_leitungskraefte)}
-          onChange={ids => setFields(f => ({ ...f, weitere_leitungskraefte: ids.length ? ids.map(id => createRecordUrl(APP_IDS.PERSONEN, id)) as any : undefined }))}
-          onCreateNew={(q) => openCreatePersonen("weitere_leitungskraefte", q)}
-          createLabel={t('create_in', { entity: appLabel('personen') })}
-        />
       </div>
     ),
     'status': (
@@ -1174,13 +1146,13 @@ export function FortbildungsantraegeDialog({ open, onClose, onSubmit, defaultVal
   //     kein passendes Backend-Feld in orderedFields) erscheinen NICHT als
   //     Input, sondern unten als kompakte 'Berechnungen'-Übersicht oder als
   //     Inline-Hint unter dem letzten beitragenden Input.
-  const FIELD_LABELS: Record<string, string> = {"antragsteller": "Antragsteller/in", "titel": "Titel der Veranstaltung", "veranstalter": "Veranstalter", "ort": "Ort der Veranstaltung oder digitales Format", "zielgruppe": "Zielgruppe", "beginn": "Beginn", "ende": "Ende", "arbeitsbefreiung_tage": "Arbeitsbefreiung in Tagen", "arbeitsbefreiung_stunden": "Arbeitsbefreiung in Stunden", "kosten_unterkunft_verpflegung": "Kosten Unterkunft und Verpflegung (€)", "kursgebuehren": "Kursgebühren (€)", "fahrtkosten": "Fahrtkosten (€)", "gesamtkosten": "Gesamtkosten (€)", "ausschreibung": "Kursausschreibung bzw. Tagungsprogramm", "ausschreibung_link": "Link zur Ausschreibung", "leitungskraft": "Zuständige Leitungskraft", "weitere_leitungskraefte": "Weitere Leitungskräfte (mindestens drei)", "status": "Status", "genehmigung_vorschlag": "Genehmigung", "kategorie": "Fortbildungskategorie", "fortbildungstage": "Fortbildungstage (Tage)", "fortbildungsstunden": "Fortbildungsstunden", "dienstbefreiung_tage": "Dienstbefreiung in Tagen", "dienstbefreiung_stunden": "Dienstbefreiung in Stunden", "kostenuebernahme": "Kostenübernahme in Höhe von (€)", "eigenanteil": "Eigenanteil (€)", "restanspruch_tage": "Restanspruch Fortbildungstage (2 Jahre)", "beginn_zeitraum": "Beginn 2-Jahres-Zeitraum", "bemerkung": "Bemerkung", "genehmigt_am": "Genehmigt am", "mitteilung_antragsteller": "Antragsteller/in wurde informiert (inkl. verbleibender Fortbildungstage)", "tatsaechliche_kosten": "Tatsächliche Gesamtkosten (€)", "abrechnung_datum": "Datum der Abrechnung", "abrechnung_bemerkung": "Bemerkung zur Abrechnung", "zahlungsart": "Zahlungsart", "zahlungsbetrag": "Zahlungsbetrag (€)", "zahlungseingang": "Zahlung eingegangen bzw. erfolgt", "zahlungseingang_datum": "Datum des Zahlungseingangs", "abschluss_datum": "Vorgang abgeschlossen am"};
+  const FIELD_LABELS: Record<string, string> = {"antragsteller": "Antragsteller/in", "titel": "Titel der Veranstaltung", "veranstalter": "Veranstalter", "ort": "Ort der Veranstaltung oder digitales Format", "zielgruppe": "Zielgruppe", "beginn": "Beginn", "ende": "Ende", "arbeitsbefreiung_tage": "Arbeitsbefreiung in Tagen", "arbeitsbefreiung_stunden": "Arbeitsbefreiung in Stunden", "kosten_unterkunft_verpflegung": "Kosten Unterkunft und Verpflegung (€)", "kursgebuehren": "Kursgebühren (€)", "fahrtkosten": "Fahrtkosten (€)", "gesamtkosten": "Gesamtkosten (€)", "ausschreibung": "Kursausschreibung bzw. Tagungsprogramm", "ausschreibung_link": "Link zur Ausschreibung", "leitungskraft": "Zuständige Leitungskraft", "status": "Status", "genehmigung_vorschlag": "Genehmigung", "kategorie": "Fortbildungskategorie", "fortbildungstage": "Fortbildungstage (Tage)", "fortbildungsstunden": "Fortbildungsstunden", "dienstbefreiung_tage": "Dienstbefreiung in Tagen", "dienstbefreiung_stunden": "Dienstbefreiung in Stunden", "kostenuebernahme": "Kostenübernahme in Höhe von (€)", "eigenanteil": "Eigenanteil (€)", "restanspruch_tage": "Restanspruch Fortbildungstage (2 Jahre)", "beginn_zeitraum": "Beginn 2-Jahres-Zeitraum", "bemerkung": "Bemerkung", "genehmigt_am": "Genehmigt am", "mitteilung_antragsteller": "Antragsteller/in wurde informiert (inkl. verbleibender Fortbildungstage)", "tatsaechliche_kosten": "Tatsächliche Gesamtkosten (€)", "abrechnung_datum": "Datum der Abrechnung", "abrechnung_bemerkung": "Bemerkung zur Abrechnung", "zahlungsart": "Zahlungsart", "zahlungsbetrag": "Zahlungsbetrag (€)", "zahlungseingang": "Zahlung eingegangen bzw. erfolgt", "zahlungseingang_datum": "Datum des Zahlungseingangs", "abschluss_datum": "Vorgang abgeschlossen am"};
   const CURRENCY_KEYS = new Set<string>(["kosten_unterkunft_verpflegung", "kursgebuehren", "fahrtkosten", "gesamtkosten", "kostenuebernahme", "eigenanteil", "tatsaechliche_kosten", "zahlungsbetrag"]);
   // Applookup-Referenz-Labels: pro applookup-Feld in dieser Form (ownKey)
   // eine Map { lookupKey: label } für ALLE Felder des Target-Schemas. Wird
   // beim Render-Walk gefiltert auf die in der computed-Formel tatsächlich
   // referenzierten lookupKeys (siehe applookupRefs unten).
-  const APPLOOKUP_LABELS: Record<string, Record<string, string>> = {"antragsteller": {"vorname": "Vorname", "nachname": "Nachname", "email": "E-Mail", "rolle": "Rolle", "abteilung": "Abteilung", "standort": "Standort"}, "leitungskraft": {"vorname": "Vorname", "nachname": "Nachname", "email": "E-Mail", "rolle": "Rolle", "abteilung": "Abteilung", "standort": "Standort"}, "weitere_leitungskraefte": {"vorname": "Vorname", "nachname": "Nachname", "email": "E-Mail", "rolle": "Rolle", "abteilung": "Abteilung", "standort": "Standort"}};
+  const APPLOOKUP_LABELS: Record<string, Record<string, string>> = {"antragsteller": {"vorname": "Vorname", "nachname": "Nachname", "email": "E-Mail", "rolle": "Rolle", "abteilung": "Abteilung", "standort": "Standort"}, "leitungskraft": {"vorname": "Vorname", "nachname": "Nachname", "email": "E-Mail", "rolle": "Rolle", "abteilung": "Abteilung", "standort": "Standort"}};
   const inputFields = useMemo(() => flattenFieldOrder(orderedFields), [orderedFieldsKey]);
   const backendFieldSet = useMemo(() => new Set(inputFields), [inputFields.join(',')]);
   const virtualComputed = useMemo(

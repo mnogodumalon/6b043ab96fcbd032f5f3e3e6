@@ -103,7 +103,6 @@ export interface Fortbildungsantraege {
     ausschreibung?: string;
     ausschreibung_link?: string;
     leitungskraft?: RecordUrl; // applookup -> URL zu 'Personen' Record
-    weitere_leitungskraefte?: RecordUrl[];
     status?: LookupValue;
     genehmigung_vorschlag?: LookupValue;
     kategorie?: LookupValue;
@@ -209,7 +208,6 @@ export const FIELD_TYPES: Record<string, Record<string, string>> = {
     'ausschreibung': 'file',
     'ausschreibung_link': 'string/url',
     'leitungskraft': 'applookup/select',
-    'weitere_leitungskraefte': 'multipleapplookup/select',
     'status': 'lookup/select',
     'genehmigung_vorschlag': 'lookup/radio',
     'kategorie': 'lookup/select',
@@ -246,7 +244,6 @@ export const HUB_TOPOLOGY: Record<string, { field: string; entity: string }[]> =
   'personen': [
     { field: 'antragsteller', entity: 'fortbildungsantraege' },
     { field: 'leitungskraft', entity: 'fortbildungsantraege' },
-    { field: 'weitere_leitungskraefte', entity: 'fortbildungsantraege' },
     { field: 'leitungskraft', entity: 'rueckmeldungen_der_leitungskraefte' },
   ],
 };

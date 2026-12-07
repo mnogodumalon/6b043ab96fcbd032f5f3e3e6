@@ -1,6 +1,16 @@
 {
   "version": 1,
-  "changes": [],
-  "counts": {},
-  "harmless_only": true
+  "changes": [
+    {
+      "kind": "field_removed",
+      "entity": "fortbildungsantraege",
+      "field": "weitere_leitungskraefte",
+      "fulltype": "multipleapplookup/select",
+      "label": "Weitere Leitungskräfte (mindestens drei)"
+    }
+  ],
+  "counts": {
+    "field_removed": 1
+  },
+  "harmless_only": false
 }

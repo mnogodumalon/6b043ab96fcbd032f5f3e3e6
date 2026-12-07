@@ -139,15 +139,13 @@ export function useFortbildungBeantragenFlow(options: FortbildungBeantragenFlowO
   const searches = {
     antragsteller: useRecordSearch(servicePort, 'personen', withPickPolicy('antragsteller', {
       searchFields: ["vorname", "nachname"] as never,
-      filter: "r.v_rolle == 'leitungskraft'",
-      where: (r: JourneyRecord) => ((fieldLookup(r, "rolle")?.key ?? null) === "leitungskraft") && (options.where?.antragsteller?.(r) ?? true),
+      where: options.where?.antragsteller,
       toItem: options.items?.antragsteller as never,
       claim: 'fortbildungsantraege.antragsteller',
     })),
     leitungskraft: useRecordSearch(servicePort, 'personen', withPickPolicy('leitungskraft', {
       searchFields: ["vorname", "nachname"] as never,
-      filter: "r.v_rolle == 'leitungskraft'",
-      where: (r: JourneyRecord) => ((fieldLookup(r, "rolle")?.key ?? null) === "leitungskraft") && (options.where?.leitungskraft?.(r) ?? true),
+      where: options.where?.leitungskraft,
       toItem: options.items?.leitungskraft as never,
       claim: 'fortbildungsantraege.leitungskraft',
     })),
@@ -201,8 +199,8 @@ export function useFortbildungBeantragenFlow(options: FortbildungBeantragenFlowO
     stats: [...optionsOf('rueckmeldungen_der_leitungskraefte', 'entscheidung').slice(0, 3).map(o => ({ label: o.label, value: tally_leitungskraft[it.id]?.[o.key] ?? 0 })), ...(it.stats ?? [])],
   }));
   const picks = {
-    antragsteller: { ...searches.antragsteller, select: { ...searches.antragsteller.select, items: withTally_antragsteller(searches.antragsteller.select.items), create: true as boolean, hint: hintFor('antragsteller', 'personen', {"conditions": [{"field": "rolle", "op": "eq", "value": "leitungskraft"}], "mode": "all"} as PickWhere | null) } },
-    leitungskraft: { ...searches.leitungskraft, select: { ...searches.leitungskraft.select, items: withTally_leitungskraft(searches.leitungskraft.select.items), create: true as boolean, hint: hintFor('leitungskraft', 'personen', {"conditions": [{"field": "rolle", "op": "eq", "value": "leitungskraft"}], "mode": "all"} as PickWhere | null) } },
+    antragsteller: { ...searches.antragsteller, select: { ...searches.antragsteller.select, items: withTally_antragsteller(searches.antragsteller.select.items), create: true as boolean, hint: hintFor('antragsteller', 'personen', null as PickWhere | null) } },
+    leitungskraft: { ...searches.leitungskraft, select: { ...searches.leitungskraft.select, items: withTally_leitungskraft(searches.leitungskraft.select.items), create: true as boolean, hint: hintFor('leitungskraft', 'personen', null as PickWhere | null) } },
   };
 
   const plan: PlanStep[] = [

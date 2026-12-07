@@ -416,7 +416,6 @@ export function enrichFortbildungsantraege(
     ...r,
     antragstellerName: resolveDisplay(r.fields.antragsteller, maps.personenMap, 'vorname', 'nachname'),
     leitungskraftName: resolveDisplay(r.fields.leitungskraft, maps.personenMap, 'vorname', 'nachname'),
-    weitere_leitungskraefteName: resolveDisplay(r.fields.weitere_leitungskraefte, maps.personenMap, 'vorname', 'nachname'),
   }));
 }
 

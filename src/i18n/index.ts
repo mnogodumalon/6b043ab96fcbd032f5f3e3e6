@@ -1846,7 +1846,6 @@ export const LABELS: Record<CoreLocale, LabelBundle> = {
           "ausschreibung": "Kursausschreibung bzw. Tagungsprogramm",
           "ausschreibung_link": "Link zur Ausschreibung",
           "leitungskraft": "Zuständige Leitungskraft",
-          "weitere_leitungskraefte": "Weitere Leitungskräfte (mindestens drei)",
           "status": "Status",
           "genehmigung_vorschlag": "Genehmigung",
           "kategorie": "Fortbildungskategorie",
@@ -1971,7 +1970,6 @@ export const LABELS: Record<CoreLocale, LabelBundle> = {
           "ausschreibung": "Course Announcement or Conference Program",
           "ausschreibung_link": "Link to Announcement",
           "leitungskraft": "Responsible Manager",
-          "weitere_leitungskraefte": "Additional Managers (at least three)",
           "status": "Status",
           "genehmigung_vorschlag": "Approval",
           "kategorie": "Training Category",
@@ -1992,7 +1990,7 @@ export const LABELS: Record<CoreLocale, LabelBundle> = {
           "zahlungsart": "Payment Type",
           "zahlungsbetrag": "Payment Amount (€)",
           "zahlungseingang": "Payment Received or Made",
-          "zahlungseingang_datum": "Payment Receipt Date",
+          "zahlungseingang_datum": "Payment Received Date",
           "abschluss_datum": "Process Completed On"
         },
         "lookups": {

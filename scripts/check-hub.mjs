@@ -33,7 +33,6 @@ const HUBS = {
     "satellites": [
       "fortbildungsantraege",
       "fortbildungsantraege",
-      "fortbildungsantraege",
       "rueckmeldungen_der_leitungskraefte"
     ]
   }

@@ -59,3 +59,5 @@ Nimm den Hinweis wieder weg. Zeig bei der Auswahl bitte Vor- und Nachnahme, sowi
 Im Reiter "Rückmeldungen der Leitungskräfte" zeigt die Auswahl der Leitungskraft leider nicht auch die Rolle an. Dies bitte ändern.
 
 Das Modul "Standorte" wird nicht mehr benötigt. Bitte entferne es.
+
+Bitte entferne "Standorte" aus allen Modulen, sodass das Modul "Standorte" final gelöscht werden kann.

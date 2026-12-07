@@ -24,14 +24,6 @@ export interface PersonenDetailsProps {
   onOpenFortbildungsantraegeLeitungskraft: (record: Fortbildungsantraege) => void;
   /** Kontextuelles „+": öffnet den Fortbildungsantraege-Dialog mit diesem Record vorgesetzt. */
   onAddFortbildungsantraegeLeitungskraft?: () => void;
-  /** 1:N „Fortbildungsanträge" (weitere_leitungskraefte): VOLLE Liste — der Block filtert auf diesen Record. */
-  fortbildungsantraegeWeitereLeitungskraefteList: Fortbildungsantraege[];
-  /** Zeilen-Klick → overlay.push auf das Fortbildungsantraege-Detail (nie der Edit-Dialog). */
-  onOpenFortbildungsantraegeWeitereLeitungskraefte: (record: Fortbildungsantraege) => void;
-  /** Kontextuelles „+": öffnet den Fortbildungsantraege-Dialog mit diesem Record vorgesetzt. */
-  onAddFortbildungsantraegeWeitereLeitungskraefte?: () => void;
-  /** „Vorhandene wählen": Listenfeld-Rückbezug — hängt diesen Record an einen bestehenden Fortbildungsantraege-Datensatz. */
-  onPickFortbildungsantraegeWeitereLeitungskraefte?: () => void;
   /** 1:N „Rückmeldungen der Leitungskräfte" (leitungskraft): VOLLE Liste — der Block filtert auf diesen Record. */
   rueckmeldungenDerLeitungskraefteList: RueckmeldungenDerLeitungskraefte[];
   /** Zeilen-Klick → overlay.push auf das RueckmeldungenDerLeitungskraefte-Detail (nie der Edit-Dialog). */
@@ -48,10 +40,6 @@ export function PersonenDetails({
   fortbildungsantraegeLeitungskraftList,
   onOpenFortbildungsantraegeLeitungskraft,
   onAddFortbildungsantraegeLeitungskraft,
-  fortbildungsantraegeWeitereLeitungskraefteList,
-  onOpenFortbildungsantraegeWeitereLeitungskraefte,
-  onAddFortbildungsantraegeWeitereLeitungskraefte,
-  onPickFortbildungsantraegeWeitereLeitungskraefte,
   rueckmeldungenDerLeitungskraefteList,
   onOpenRueckmeldungenDerLeitungskraefte,
   onAddRueckmeldungenDerLeitungskraefte,
@@ -84,16 +72,6 @@ export function PersonenDetails({
         map={r => ({ name: displayNameOf('fortbildungsantraege', r.fields as Record<string, unknown>) || appLabel('fortbildungsantraege'), meta: displayPart(r.fields.beginn) })}
         onOpen={onOpenFortbildungsantraegeLeitungskraft}
         onAdd={onAddFortbildungsantraegeLeitungskraft}
-        getKey={r => r.record_id}
-      />
-
-      <SatelliteSection
-        title={`${appLabel('fortbildungsantraege')} · ${fieldLabel('fortbildungsantraege', 'weitere_leitungskraefte')}`}
-        items={fortbildungsantraegeWeitereLeitungskraefteList.filter(r => Array.isArray(r.fields.weitere_leitungskraefte) && r.fields.weitere_leitungskraefte.some((u: unknown) => extractRecordId(u) === record.record_id))}
-        map={r => ({ name: displayNameOf('fortbildungsantraege', r.fields as Record<string, unknown>) || appLabel('fortbildungsantraege'), meta: displayPart(r.fields.beginn) })}
-        onOpen={onOpenFortbildungsantraegeWeitereLeitungskraefte}
-        onAdd={onAddFortbildungsantraegeWeitereLeitungskraefte}
-        onPick={onPickFortbildungsantraegeWeitereLeitungskraefte}
         getKey={r => r.record_id}
       />
 

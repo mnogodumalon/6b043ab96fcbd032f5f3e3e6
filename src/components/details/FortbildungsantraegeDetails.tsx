@@ -58,7 +58,6 @@ export function FortbildungsantraegeDetails({
           ) : '—'}
         </RecordField>
         <RecordField label={fieldLabel('fortbildungsantraege', 'ausschreibung_link')} value={record.fields.ausschreibung_link} format="url" />
-        <RecordField label={fieldLabel('fortbildungsantraege', 'weitere_leitungskraefte')} value={Array.isArray(record.fields.weitere_leitungskraefte) ? record.fields.weitere_leitungskraefte.map((u: unknown) => personenList.find(t => t.record_id === extractRecordId(u))?.fields.vorname ?? '—').join(', ') : null} format="text" />
         <RecordField label={fieldLabel('fortbildungsantraege', 'status')} value={record.fields.status} format="pill" />
         <RecordField label={fieldLabel('fortbildungsantraege', 'genehmigung_vorschlag')} value={record.fields.genehmigung_vorschlag} format="pill" />
         <RecordField label={fieldLabel('fortbildungsantraege', 'kategorie')} value={record.fields.kategorie} format="pill" />
