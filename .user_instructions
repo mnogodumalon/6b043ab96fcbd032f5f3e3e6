@@ -38,3 +38,24 @@ Zusätzlich soll es im Dashboard Auskunft über den Verbrauch & Stand der Fortbi
 Das Modul Personen würde ich komplett überarbeiten. Hierbei gibt es nur Personen die entweder Leitungskraft oder Sachbearbeiter sind.
 
 Bei Personen soll noch der Standort auswählbar sein. Hier ein Dropdown was zukünftig mit Orten befüllt wird.
+
+Das Modul Standorte bitte Streichen, das braucht es so nicht. Stattdessen  Dropdown mit den Standorte Ortenau, Stuttgart, Aschaffenburg, sonstige.
+
+
+Dem Antrag auf Fortbildung soll ein Status hinzugefügt werden (Beantragt, Genehmigt, Abgewiesen, Abgeschlossen).
+
+Bitte bei Rolle bei Personen die Rolle "Sonstiges" hinzufügen
+
+Bitte das Modul "Standorte" komplett entfernen
+
+Fügen sie die Rolle "Mitarbeiter*in" bei Rolle im Modul Personen hinzu.
+
+Warum ist das Modul "Standorte" immer noch vorhanden?
+
+Kannst du beim Modul "Rückmeldung der Leitungskräfte" dafür Sorgen das nur Personen, denen die Rolle "Leitungskraft" zugewiesen ist ausgewählt werden können?`
+
+Nimm den Hinweis wieder weg. Zeig bei der Auswahl bitte Vor- und Nachnahme, sowie die Rolle an
+
+Im Reiter "Rückmeldungen der Leitungskräfte" zeigt die Auswahl der Leitungskraft leider nicht auch die Rolle an. Dies bitte ändern.
+
+Das Modul "Standorte" wird nicht mehr benötigt. Bitte entferne es.
