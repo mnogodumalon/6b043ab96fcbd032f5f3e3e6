@@ -10,6 +10,11 @@
  *   <OptionVote port={port} vote={VOTES['<slug>']} parentId={linkedId} draftKey="<slug>" />
  */
 export interface VoteSpec {
+  /** the VOTER as a record of its own (the singer: first name, last name, voice): created ONCE per send, before
+   *  the answers, each of which references it through `ref`. The page never reads the voters' list — it shows
+   *  how many chose what, never who. Absent: the names are typed fields of the answer. */
+  voter?: { entity: string; ref: string; fields: string[]; names: string[]; required: string[];
+    deviceField: string | null; keyField: string | null };
   /** the options people answer (a poll's date proposals) */
   option: { entity: string; parentRef: string | null; start: string | null; end: string | null };
   /** the answers: one record per option and send */
@@ -29,6 +34,8 @@ export interface VoteSpec {
     deviceField: string | null;
     /** the submission's secret key field (EF-50), when the plan has one */
     keyField: string | null;
+    /** false: the plan does not list the answers — the page reads how many chose what, never who */
+    listed?: boolean;
   };
   /** the choice keys that mean yes / maybe — the winner rule (topOne) and the counts */
   yes: string;

@@ -14,7 +14,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { reportReadFailure } from './readFailures';
 import type { EntityKey } from './rules';
-import type { JourneyPort, JourneyRecord, ListOptions } from './port';
+import type { ReadPort, JourneyRecord, ListOptions } from './port';
 
 export { useFailingLists } from './readFailures';
 
@@ -50,7 +50,7 @@ export interface LiveListState {
   reload: () => Promise<void>;
 }
 
-export function useLiveList(port: JourneyPort | null | undefined, entity: EntityKey, options: LiveListOptions = {}): LiveListState {
+export function useLiveList(port: ReadPort | null | undefined, entity: EntityKey, options: LiveListOptions = {}): LiveListState {
   const { intervalMs = 15_000, pauseHidden = true, keepOnError = true, enabled = true } = options;
   const listKey = JSON.stringify(options.list ?? {});
   const [records, setRecords] = useState<JourneyRecord[]>([]);

@@ -1,7 +1,7 @@
 /**
  * useRueckmeldungGebenFlow — the plumbing of the flow « Rückmeldung geben », generated from the plan.
  *
- * Writes `rueckmeldungen_der_leitungskraefte`: asks `antrag`, `leitungskraft`, `entscheidung`, `kommentar`; sets `datum` itself.
+ * Writes `rueckmeldungen_der_leitungskraefte`: asks `antrag`, `kommentar`, `entscheidung`, `leitungskraft`; sets `datum` itself.
  * The hook OWNS: the form(s) with exactly these fields and the plan's required
  * ingredients, one record search per picked field (columns and filter from
  * the plan), and the submit plan with its fixed and derived values. A page
@@ -16,14 +16,14 @@
  *   messages  the sentence for an empty required field, per field
  *
  *   const flow = useRueckmeldungGebenFlow({
- *     steps: { antrag: 1, leitungskraft: 2, entscheidung: 3, kommentar: 3 },
+ *     steps: { antrag: 1, leitungskraft: 2, kommentar: 3, entscheidung: 3 },
  *     items: { antrag: r => ({ id: r.id, title: fieldText(r, 'titel') }) },
  *   });
  *   <IntentWizardShell forms={flow.forms} draftKey={flow.draftKey} …>
  *     <EntitySelectStep {...flow.picks.antrag.select} {...flow.pick('antrag')} />
  *     <EntitySelectStep {...flow.picks.leitungskraft.select} {...flow.pick('leitungskraft')} />
- *     <Bound form={flow.forms.rueckmeldungen_der_leitungskraefte} name="entscheidung" />
  *     <Bound form={flow.forms.rueckmeldungen_der_leitungskraefte} name="kommentar" />
+ *     <Bound form={flow.forms.rueckmeldungen_der_leitungskraefte} name="entscheidung" />
  *     <StepNav onNext={() => flow.validateStep(n)} />
  *     {!flow.submit.done && <SummaryStep forms={flow.formList} submit={flow.submit} />}
  *     {flow.submit.result && <SuccessStep result={flow.submit.result} forms={flow.formList} submit={flow.submit} />}
@@ -36,8 +36,9 @@ import { syncDoorsAfterWrite } from '@/lib/publicDoors';
 import {
   useStepForm, useJourneySubmit, useRecordSearch,
   fieldText, fieldLookup, fieldLookups, fieldNumber, fieldDate, fieldRef,
-  todayIso, nowIso, isEmptyValue, policyFixedValue, withPickPolicy, usePolicyVersion,  type StepForm, type JourneyRecord, type RefContext, type SelectItemLike, type FormValues, type PlanStep,} from '@/lib/journey';
+  todayIso, nowIso, isEmptyValue, policyFixedValue, withPickPolicy, usePolicyVersion,  type StepForm, type JourneyRecord, type RefContext, type SelectItemLike, type FormValues, type PlanStep, type PlanContext,} from '@/lib/journey';
 import { servicePort } from '@/services/journeyPort';
+import { readOnly } from '@/lib/journey/port';
 import { pickHint, whereSentence, type PickWhere } from '@/lib/journey/policy';
 import { labelOf, optionsOf, type EntityKey } from '@/lib/journey/rules';
 import { entityLabel } from '@/lib/journey/rules';
@@ -67,9 +68,15 @@ export interface RueckmeldungGebenFlowOptions {
     antrag?: (record: JourneyRecord) => boolean;
     leitungskraft?: (record: JourneyRecord) => boolean;
   };
+  /** The plan's checks BEFORE the write (custom-block spec, step 2: they had no way into the send — the page may
+   *  not call useJourneySubmit next to its hook): fresh reads, the sentence that refuses, or null. */
+  check?: (ctx: PlanContext) => Promise<string | null | undefined> | string | null | undefined;
 }
 
 const DEFAULT_STEPS: Record<string, number> = {"antrag": 1, "entscheidung": 3, "kommentar": 3, "leitungskraft": 2};
+/** The door a page of this flow reads through — one stable object, no write on it. */
+const flowReadPort = readOnly(servicePort);
+
 export const RUECKMELDUNGGEBEN_REVIEW_STEP = 4;
 
 function fromPick<T>(pick: { recordOf(id: string): JourneyRecord | undefined }, form: StepForm, field: string, read: (r: JourneyRecord) => T): T | undefined {
@@ -102,10 +109,10 @@ function hasValues(form: StepForm): boolean {
 export function useRueckmeldungGebenFlow(options: RueckmeldungGebenFlowOptions = {}) {
   const steps = { ...DEFAULT_STEPS, ...(options.steps ?? {}) } as Record<string, number>;
   const rueckmeldungen_der_leitungskraefte = useStepForm('rueckmeldungen_der_leitungskraefte', {
-    fields: ["antrag", "leitungskraft", "entscheidung", "kommentar"],
-    steps: only(steps, ["antrag", "leitungskraft", "entscheidung", "kommentar"]) as Record<string, number>,
-    initial: only(options.initial as FormValues | undefined, ["antrag", "leitungskraft", "entscheidung", "kommentar"]),
-    messages: only(options.messages as Record<string, string> | undefined, ["antrag", "leitungskraft", "entscheidung", "kommentar"]),
+    fields: ["antrag", "kommentar", "entscheidung", "leitungskraft"],
+    steps: only(steps, ["antrag", "kommentar", "entscheidung", "leitungskraft"]) as Record<string, number>,
+    initial: only(options.initial as FormValues | undefined, ["antrag", "kommentar", "entscheidung", "leitungskraft"]),
+    messages: only(options.messages as Record<string, string> | undefined, ["antrag", "kommentar", "entscheidung", "leitungskraft"]),
   });
   const forms: RueckmeldungGebenForms = { rueckmeldungen_der_leitungskraefte };
   // the editor of a list is not a record of its own: the review and the success
@@ -153,7 +160,7 @@ export function useRueckmeldungGebenFlow(options: RueckmeldungGebenFlowOptions =
     },
   ];
 
-  const submit = useJourneySubmit(servicePort, plan, { draftKey: 'rueckmeldung-geben', onSuccess: (r) => {
+  const submit = useJourneySubmit(servicePort, plan, { draftKey: 'rueckmeldung-geben', ...(options.check ? { check: options.check } : {}), onSuccess: (r) => {
     // EF-51: a created or changed parent record keeps its pair of doors in step (made, closed, reopened)
     for (const [k, rec] of Object.entries(r.records)) {
       const ent = plan.find(s => s.key === k)?.entity;
@@ -181,8 +188,8 @@ export function useRueckmeldungGebenFlow(options: RueckmeldungGebenFlowOptions =
       if (kind === 'bool') return raw === 'true' || raw === '1' || raw === 'ja';
       return raw;
     };
-    { const v = linkedParams.get('entscheidung'); if (v !== null && isEmptyValue(rueckmeldungen_der_leitungskraefte.get('entscheidung'))) (rueckmeldungen_der_leitungskraefte.set as (k: string, v: unknown) => void)('entscheidung', coerce(rueckmeldungen_der_leitungskraefte, 'entscheidung', v)); }
     { const v = linkedParams.get('kommentar'); if (v !== null && isEmptyValue(rueckmeldungen_der_leitungskraefte.get('kommentar'))) (rueckmeldungen_der_leitungskraefte.set as (k: string, v: unknown) => void)('kommentar', coerce(rueckmeldungen_der_leitungskraefte, 'kommentar', v)); }
+    { const v = linkedParams.get('entscheidung'); if (v !== null && isEmptyValue(rueckmeldungen_der_leitungskraefte.get('entscheidung'))) (rueckmeldungen_der_leitungskraefte.set as (k: string, v: unknown) => void)('entscheidung', coerce(rueckmeldungen_der_leitungskraefte, 'entscheidung', v)); }
     {
       const cur = forms.rueckmeldungen_der_leitungskraefte.get('antrag');
       const fromLink = linkedParams.get('antrag');
@@ -249,7 +256,9 @@ export function useRueckmeldungGebenFlow(options: RueckmeldungGebenFlowOptions =
     // (useOccupancy(flow.port, …)), a count (useRecordCount(flow.port, …)). A page
     // importing servicePort next to the hook fails gate 3 (fewo 05.10.2026: the
     // gate taught useOccupancy(servicePort, …) and forbade servicePort at once)
-    port: servicePort,
+    // READ ONLY (list, count, get): the hook's submit plan is the one way this flow
+    // writes — `flow.port.create` / `.update` do not exist, in the type or at runtime.
+    port: flowReadPort,
   };
 }
 

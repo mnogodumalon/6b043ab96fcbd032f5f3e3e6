@@ -13,7 +13,7 @@
  *  ✓ useState<StandorteDialogDefaults | undefined>(undefined)
  */
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import type { Standorte } from '@/types/app';
+import type { Standorte, CreateStandorte } from '@/types/app';
 import { APP_IDS } from '@/types/app';
 import { extractRecordId, createRecordUrl, cleanFieldsForApi, getUserProfile } from '@/services/livingAppsService';
 import {
@@ -72,7 +72,7 @@ export function StandorteDialog({ open, onClose, onSubmit, defaultValues, record
   }, [fields, normalizedDefaults]);
   // Fields the plan assigns to a tool (empty without a plan).
   const SYSTEM_ASSIGNED: string[] = [];
-  const PLAN_CREATE_PRESETS: Record<string, unknown> = {};
+  const PLAN_CREATE_PRESETS: Partial<CreateStandorte> = {};
   const [showErrors, setShowErrors] = useState(false);
   const REQUIRED_FIELDS = ['bezeichnung'] as const;
   const missingRequired = REQUIRED_FIELDS.filter(k => {
@@ -298,7 +298,7 @@ export function StandorteDialog({ open, onClose, onSubmit, defaultValues, record
         <Label htmlFor="bezeichnung">{labelFor('bezeichnung')} <span className="text-destructive" aria-hidden="true">*</span></Label>
         <Input
           id="bezeichnung"
-          placeholder="z. B. Hauptstandort Berlin"
+          placeholder=""
           value={fields.bezeichnung ?? ''}
           onChange={e => setFields(f => ({ ...f, bezeichnung: e.target.value }))}
           required
@@ -458,7 +458,7 @@ export function StandorteDialog({ open, onClose, onSubmit, defaultValues, record
                 ${scanning
                   ? 'border-primary/40 bg-primary/5'
                   : scanSuccess
-                    ? 'border-green-500/40 bg-green-50/50 dark:bg-green-950/20'
+                    ? 'border-green-500/40 bg-green-50/50'
                     : dragOver
                       ? 'border-primary bg-primary/10 scale-[1.01]'
                       : 'border-muted-foreground/25 hover:border-primary/50 hover:bg-muted/50'
@@ -477,11 +477,11 @@ export function StandorteDialog({ open, onClose, onSubmit, defaultValues, record
                 </div>
               ) : scanSuccess ? (
                 <div className="flex flex-col items-center justify-center py-8 gap-3">
-                  <div className="h-14 w-14 rounded-full bg-green-100 dark:bg-green-900/30 flex items-center justify-center">
-                    <IconCircleCheck className="h-7 w-7 text-green-600 dark:text-green-400" />
+                  <div className="h-14 w-14 rounded-full bg-green-100 flex items-center justify-center">
+                    <IconCircleCheck className="h-7 w-7 text-green-600" />
                   </div>
                   <div className="text-center">
-                    <p className="text-sm font-medium text-green-700 dark:text-green-400">{t('scan_success')}</p>
+                    <p className="text-sm font-medium text-green-700">{t('scan_success')}</p>
                     <p className="text-xs text-muted-foreground mt-0.5">{t('scan_success_sub')}</p>
                   </div>
                 </div>

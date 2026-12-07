@@ -32,3 +32,4 @@ export * from './suggestions';
 export * from './ranking';
 export * from './submissions';
 export * from './votes';
+export * from './useOptionVote';

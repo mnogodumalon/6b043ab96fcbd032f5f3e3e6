@@ -140,12 +140,6 @@ export function useDashboardData(options: DashboardDataOptions = {}) {
     };
   }, [omitKey, settle]);
 
-  const standorteMap = useMemo(() => {
-    const m = new Map<string, Standorte>();
-    standorte.forEach(r => m.set(r.record_id, r));
-    return m;
-  }, [standorte]);
-
   const personenMap = useMemo(() => {
     const m = new Map<string, Personen>();
     personen.forEach(r => m.set(r.record_id, r));
@@ -158,7 +152,7 @@ export function useDashboardData(options: DashboardDataOptions = {}) {
     return m;
   }, [fortbildungsantraege]);
 
-  return { standorte, setStandorte, personen, setPersonen, fortbildungsantraege, setFortbildungsantraege, rueckmeldungenDerLeitungskraefte, setRueckmeldungenDerLeitungskraefte, loading, error, fetchAll, forbidden, standorteMap, personenMap, fortbildungsantraegeMap };
+  return { standorte, setStandorte, personen, setPersonen, fortbildungsantraege, setFortbildungsantraege, rueckmeldungenDerLeitungskraefte, setRueckmeldungenDerLeitungskraefte, loading, error, fetchAll, forbidden, personenMap, fortbildungsantraegeMap };
 }
 
 /** The hook's return — the `data` prop of DashboardOverview in the Ready-Wrapper form. */

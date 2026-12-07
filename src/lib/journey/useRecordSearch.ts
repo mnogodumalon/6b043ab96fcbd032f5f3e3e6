@@ -199,7 +199,7 @@ export function useRecordSearch<E extends EntityKey, T extends SelectItemLike>(
     const rule = found && (!claim || claim === `${found.entity}.${found.field}`) ? found : undefined;
     if (!rule) { taken.current = new Set(); return; }
     try {
-      taken.current = takenIdsFrom(rule, await port.list(rule.entity, { fields: [rule.field] }));
+      taken.current = takenIdsFrom(rule, await port.list(rule.entity, { fields: rule.statusField ? [rule.field, rule.statusField] : [rule.field] }));
     } catch (e) {
       console.warn(`useRecordSearch: could not read '${rule.entity}.${rule.field}' — taken '${entity}' records stay listed:`, e);
     }

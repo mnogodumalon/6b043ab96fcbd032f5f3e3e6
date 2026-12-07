@@ -43,10 +43,10 @@ export interface IntentLink {
 
 export const INTENTS: IntentLink[] = [
   // <custom:intents>
-  { path: '/intents/fortbildung-beantragen', label: { de: 'Fortbildung beantragen', en: 'Apply for training' }, icon: IconSchool, description: 'Fortbildungsantrag mit Kosten, Ausschreibung und Leitungskraft stellen' },
-  { path: '/intents/stellungnahme-erfassen', label: { de: 'Stellungnahme erfassen', en: 'Record supervisor opinion' }, icon: IconClipboardCheck, description: 'Stellungnahme der Leitungskraft erfassen und weitere Leitungskräfte wählen' },
-  { path: '/intents/rueckmeldung-geben', label: { de: 'Rückmeldung geben', en: 'Give feedback' }, icon: IconMessageCircleCheck, description: 'Zustimmung, Rückfrage oder Kommentar zu einem Antrag abgeben' },
-  { path: '/intents/antrag-genehmigen', label: { de: 'Antrag genehmigen', en: 'Approve request' }, icon: IconCircleCheck, description: 'Antrag genehmigen, ablehnen oder zur Überarbeitung zurückgeben und Antragsteller informieren' },
+  { path: '/intents/fortbildung-beantragen', label: { de: 'Fortbildung beantragen', en: 'Apply for training' }, icon: IconSchool, description: { de: 'Fortbildungsantrag mit Kosten, Ausschreibung und Leitungskraft stellen', en: 'Submit training request with costs, announcement, and manager' } },
+  { path: '/intents/stellungnahme-erfassen', label: { de: 'Stellungnahme erfassen', en: 'Record supervisor opinion' }, icon: IconClipboardCheck, description: { de: 'Stellungnahme der Leitungskraft erfassen und weitere Leitungskräfte wählen', en: 'Record manager\'s opinion and select other managers' } },
+  { path: '/intents/rueckmeldung-geben', label: { de: 'Rückmeldung geben', en: 'Give feedback' }, icon: IconMessageCircleCheck, description: { de: 'Zustimmung, Rückfrage oder Kommentar zu einem Antrag abgeben', en: 'Give approval, query, or comment on a request' } },
+  { path: '/intents/antrag-genehmigen', label: { de: 'Antrag genehmigen', en: 'Approve request' }, icon: IconCircleCheck, description: { de: 'Antrag genehmigen, ablehnen oder zur Überarbeitung zurückgeben und Antragsteller informieren', en: 'Approve, reject, or return request for revision and notify applicant' } },
   // </custom:intents>
 ];
 
@@ -66,5 +66,5 @@ export const INTENTS_PENDING = false;
  * pulsing "werden erstellt …" in every deployed Phase-1 bundle forever — no
  * code path redeploys Phase 1 without the flag (live 03.09.2026).
  */
-export const INTENTS_PENDING_SINCE: string | null = '2026-11-23T13:09:36+00:00';
+export const INTENTS_PENDING_SINCE: string | null = null;
 export const PENDING_MAX_MINUTES = 30;

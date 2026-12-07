@@ -25,15 +25,11 @@
  * - Offline, double tap, a vote closed meanwhile: `useJourneySubmit` (saved, sent once when
  *   back online, checked fresh at send).
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { locale, tx } from '@/i18n';
-import { formatDate, formatDateTime } from '@/lib/formatters';
-import {
-  displayNameOf, fieldDate, fieldLookup, fieldRef, newRecordKey, optionsOf, readJourneyExtra, rememberOwnRecord,
-  rememberSubmission, submissionsOf, topOne, useJourneySubmit, useLiveList, useStepForm, useVisitorKey, writeJourneyExtra,
-  type EntityKey, type JourneyPort, type JourneyRecord, type PlanStep, type VoteSpec,
-} from '@/lib/journey';
+import { tx } from '@/i18n';
+import { formatDateTime } from '@/lib/formatters';
+import { useOptionVote, type JourneyPort, type JourneyRecord, type VoteSpec } from '@/lib/journey';
 import { Bound } from '@/components/blocks/Bound';
 
 export interface OptionVoteProps {
@@ -54,8 +50,6 @@ export interface OptionVoteProps {
   className?: string;
 }
 
-interface Mine { name: string; at: string; choices: Record<string, string>; ids: string[] }
-
 const WIDE = '(min-width: 640px)';
 
 function useWide(): boolean {
@@ -72,198 +66,14 @@ function useWide(): boolean {
   return wide;
 }
 
-function readMine(storeKey: string): Mine[] {
-  try {
-    const raw = window.localStorage.getItem(storeKey);
-    const list = raw ? (JSON.parse(raw) as unknown) : [];
-    return Array.isArray(list) ? (list as Mine[]).filter(m => m && typeof m.name === 'string' && m.choices && typeof m.choices === 'object') : [];
-  } catch {
-    return [];
-  }
-}
-
-function writeMine(storeKey: string, list: Mine[]): void {
-  try { window.localStorage.setItem(storeKey, JSON.stringify(list.slice(-20))); } catch { /* private mode: the page still works */ }
-}
-
+/** The default surface of a vote — its workings are `useOptionVote` (`@/lib/journey`). */
 export function OptionVote({ port, vote, parentId, draftKey, closed: closedProp, optionTitle, texts, className }: OptionVoteProps) {
-  const A = vote.answer.entity as EntityKey;
-  const O = vote.option.entity as EntityKey;
   const wide = useWide();
-  const visitor = useVisitorKey();
-  const optionList = useLiveList(port, O);
-  const answerList = useLiveList(port, A);
-  const choiceOptions = useMemo(() => optionsOf(A, vote.answer.choice), [A, vote.answer.choice]);
-  const labelOfChoice = useCallback((key: string | undefined) => choiceOptions.find(o => o.key === key)?.label ?? '—', [choiceOptions]);
-
-  // the link record: closed? decided?
-  const [parent, setParent] = useState<JourneyRecord | null>(null);
-  useEffect(() => {
-    let alive = true;
-    if (!port || !vote.parent || !parentId) { setParent(null); return; }
-    port.get(vote.parent.entity as EntityKey, parentId).then(r => { if (alive) setParent(r); }).catch(() => { /* the lists say what is wrong */ });
-    return () => { alive = false; };
-  }, [port, vote.parent, parentId]);
-  const isClosed = useCallback((rec: JourneyRecord | null): boolean => {
-    const p = vote.parent;
-    if (!p || !p.statusField || !rec) return false;
-    const key = fieldLookup(rec, p.statusField)?.key;
-    return Boolean(key && p.closedValues.includes(key));
-  }, [vote.parent]);
-  const closed = closedProp ?? isClosed(parent);
-  // a decision counts only with its status (EF-62): an OPEN record that still carries a final option shows none
-  const finalId = closed && parent && vote.parent?.finalField ? fieldRef(parent, vote.parent.finalField) : null;
-
-  const options = useMemo(() => {
-    const ref = vote.option.parentRef;
-    const rows = optionList.records.filter(o => !ref || !parentId || fieldRef(o, ref) === parentId);
-    const start = vote.option.start;
-    return [...rows].sort((a, b) => (start ? (fieldDate(a, start) ?? '').localeCompare(fieldDate(b, start) ?? '') : 0) || a.id.localeCompare(b.id));
-  }, [optionList.records, vote.option, parentId]);
-  const answers = useMemo(() => {
-    const ids = new Set(options.map(o => o.id));
-    return answerList.records.filter(a => ids.has(fieldRef(a, vote.answer.optionRef) ?? ''));
-  }, [answerList.records, options, vote.answer.optionRef]);
-
-  const counts = useMemo(() => {
-    const out: Record<string, Record<string, number>> = {};
-    for (const a of answers) {
-      const id = fieldRef(a, vote.answer.optionRef);
-      const key = fieldLookup(a, vote.answer.choice)?.key;
-      if (!id || !key) continue;
-      (out[id] ??= {})[key] = (out[id][key] ?? 0) + 1;
-    }
-    return out;
-  }, [answers, vote.answer]);
-  const top = useMemo(() => topOne(
-    options,
-    [o => counts[o.id]?.[vote.yes] ?? 0, o => (vote.maybe ? counts[o.id]?.[vote.maybe] ?? 0 : 0)],
-    o => (vote.option.start ? fieldDate(o, vote.option.start) : o.id),
-  ), [options, counts, vote]);
-  const submissions = useMemo(
-    () => submissionsOf(answers, { names: vote.answer.names }),
-    [answers, vote.answer.names],
-  );
-
-  const titleOf = useCallback((o: JourneyRecord): { title: string; subtitle?: string } => {
-    if (optionTitle) return optionTitle(o);
-    const start = vote.option.start ? fieldDate(o, vote.option.start) : null;
-    if (!start) return { title: displayNameOf(O, o.fields) || '—' };
-    const timed = start.length > 10 && !/T00:00(:00)?/.test(start);
-    const end = vote.option.end ? fieldDate(o, vote.option.end) : null;
-    const day = new Date(start).toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short' });
-    const time = (iso: string) => new Date(iso).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
-    if (!timed) return { title: day || formatDate(start) || start };
-    return { title: day || formatDateTime(start) || start, subtitle: end && end.slice(0, 10) === start.slice(0, 10) ? `${time(start)} – ${time(end)}` : time(start) };
-  }, [optionTitle, vote.option, O]);
-  const tally = useCallback((id: string): string => {
-    const parts = choiceOptions.filter(o => o.key === vote.yes || o.key === vote.maybe).map(o => `${counts[id]?.[o.key] ?? 0} ${o.label}`);
-    return parts.join(' · ');
-  }, [choiceOptions, counts, vote]);
-
-  // ── the person's input ──────────────────────────────────────────────────────
-  const required = useMemo(() => Object.fromEntries(vote.answer.names.map(k => [k, true])), [vote.answer.names]);
-  const form = useStepForm(A, { fields: vote.answer.fields, required });
-  const [choices, setChoicesState] = useState<Record<string, string>>(() => readJourneyExtra<Record<string, string>>(draftKey, 'choices') ?? {});
-  const choicesRef = useRef(choices);
-  const setChoices = useCallback((next: Record<string, string>) => {
-    choicesRef.current = next;
-    setChoicesState(next);
-    writeJourneyExtra(draftKey, 'choices', Object.keys(next).length ? next : null);
-  }, [draftKey]);
-  const keyRef = useRef<string>(newRecordKey());
-  const nameNow = () => vote.answer.names.map(k => String(form.get(k) ?? '').trim()).filter(Boolean).join(' ');
-
-  const storeKey = `klar:vote:${draftKey}:${parentId ?? ''}`;
-  const [mine, setMine] = useState<Mine[]>(() => readMine(storeKey));
-  useEffect(() => { setMine(readMine(storeKey)); }, [storeKey]);
-  const [mode, setMode] = useState<'form' | 'done'>(() => (readMine(storeKey).length > 0 ? 'done' : 'form'));
-  const [justSent, setJustSent] = useState(false);
-  const [tried, setTried] = useState(false);
-  const [askDouble, setAskDouble] = useState(false);
-
-  const plan: PlanStep[] = useMemo(() => options.map((o, i) => ({
-    key: `vote:${o.id}`,
-    entity: A,
-    form,
-    primary: i === 0,
-    values: () => ({
-      [vote.answer.optionRef]: o.id,
-      [vote.answer.choice]: choicesRef.current[o.id],
-      ...(vote.answer.parentRef && parentId ? { [vote.answer.parentRef]: parentId } : {}),
-      ...(vote.answer.deviceField ? { [vote.answer.deviceField]: visitor } : {}),
-      ...(vote.answer.keyField ? { [vote.answer.keyField]: keyRef.current } : {}),
-    }),
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  })), [options, A, vote.answer, parentId, visitor]);
-
-  const submit = useJourneySubmit(port as JourneyPort, plan, {
-    draftKey,
-    // read fresh at every send and resend: a vote closed meanwhile takes nothing. A failed read
-    // throws — offline is the layer's way (saved, sent when back online)
-    check: async () => {
-      if (!port || !vote.parent || !vote.parent.statusField || !parentId) return null;
-      const rec = await port.get(vote.parent.entity as EntityKey, parentId);
-      if (!rec) return tx('Diese Abstimmung gibt es nicht mehr.');
-      return isClosed(rec) ? tx('Diese Abstimmung ist inzwischen geschlossen.') : null;
-    },
-  });
-
-  // sent: the device remembers, the form gives way to the closing state
-  const handled = useRef<unknown>(null);
-  useEffect(() => {
-    const result = submit.result;
-    if (!result || handled.current === result) return;
-    handled.current = result;
-    const ids = Object.values(result.records).map(r => r.id).filter(Boolean);
-    const entry: Mine = { name: nameNow(), at: new Date().toISOString(), choices: { ...choicesRef.current }, ids };
-    const next = [...readMine(storeKey), entry];
-    writeMine(storeKey, next);
-    setMine(next);
-    for (const id of ids) rememberOwnRecord(A, id);
-    if (vote.answer.keyField) rememberSubmission(A, ids, keyRef.current, { linkedId: parentId ?? null });
-    setJustSent(true);
-    setMode('done');
-    setTried(false);
-    setAskDouble(false);
-    void answerList.reload();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [submit.result]);
-
-  const missing = options.filter(o => !choices[o.id]);
-  const chosen = options.length - missing.length;
-  const firstMissing = useRef<HTMLDivElement | null>(null);
-
-  const send = async (e?: FormEvent, confirmed = false) => {
-    e?.preventDefault();
-    if (submit.submitting || mode !== 'form') return;
-    setTried(true);
-    const namesOk = form.validate();
-    if (!namesOk) return;
-    if (missing.length > 0) {
-      firstMissing.current?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
-      return;
-    }
-    const name = nameNow().toLowerCase();
-    if (!confirmed && name && mine.some(m => m.name.toLowerCase() === name)) {
-      setAskDouble(true);
-      return;
-    }
-    setAskDouble(false);
-    await submit.run();
-  };
-
-  const another = () => {
-    submit.reset();
-    form.reset();
-    setChoices({});
-    keyRef.current = newRecordKey();
-    handled.current = null;
-    setJustSent(false);
-    setTried(false);
-    setAskDouble(false);
-    setMode('form');
-  };
+  const view = useOptionVote({ port, vote, parentId, draftKey, closed: closedProp, optionTitle });
+  const {
+    options, choiceOptions, labelOfChoice, titleOf, tally, top, finalId, submissions, answerOf,
+    form, choices, choose, missing, chosen, tried, askDouble, nameNow, send, submit, firstMissing, mine, justSent, another,
+  } = view;
 
   // ── pieces ──────────────────────────────────────────────────────────────────
   const pick = (optionId: string, compact: boolean) => (
@@ -285,7 +95,7 @@ export function OptionVote({ port, vote, parentId, draftKey, closed: closedProp,
             role="radio"
             data-key={c.key}
             aria-checked={on}
-            onClick={() => setChoices({ ...choicesRef.current, [optionId]: c.key })}
+            onClick={() => choose(optionId, c.key)}
             className={`min-h-11 rounded-xl border px-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
               on ? 'border-primary bg-primary text-primary-foreground' : 'border-input bg-card text-foreground hover:border-foreground/40'
             }`}
@@ -324,8 +134,7 @@ export function OptionVote({ port, vote, parentId, draftKey, closed: closedProp,
                 <tr key={s.key} className={`border-b border-border last:border-b-0 ${own ? 'bg-accent/60' : ''}`} data-vote-own={own || undefined}>
                   <th scope="row" className={`sticky left-0 z-10 max-w-[40vw] truncate px-3 py-2 text-left font-medium ${own ? 'bg-accent' : 'bg-card'}`}>{s.label || '—'}</th>
                   {options.map(o => {
-                    const rec = s.records.find(r => fieldRef(r as JourneyRecord, vote.answer.optionRef) === o.id) as JourneyRecord | undefined;
-                    const key = rec ? fieldLookup(rec, vote.answer.choice)?.key : undefined;
+                    const key = answerOf(s, o.id);
                     return (
                       <td key={o.id} className={`px-3 py-2 ${key === vote.yes ? 'font-semibold text-foreground' : 'text-muted-foreground'}`}>{labelOfChoice(key)}</td>
                     );
@@ -368,23 +177,23 @@ export function OptionVote({ port, vote, parentId, draftKey, closed: closedProp,
   ) : null;
 
   // ── states ──────────────────────────────────────────────────────────────────
-  if (!port || (optionList.loading && !optionList.loaded)) {
+  if (view.status === 'loading') {
     return <p className="text-sm text-muted-foreground" data-vote-loading="">{tx('Wird geladen …')}</p>;
   }
-  if (optionList.error && !optionList.loaded) {
+  if (view.status === 'error') {
     return (
       <div className="flex flex-wrap items-center gap-2" role="alert">
         <p className="text-sm text-destructive">{tx('Die Abstimmung konnte gerade nicht geladen werden.')}</p>
-        <Button type="button" variant="outline" size="sm" className="min-h-11" onClick={() => { void optionList.reload(); void answerList.reload(); }}>{tx('Erneut versuchen')}</Button>
+        <Button type="button" variant="outline" size="sm" className="min-h-11" onClick={view.reload}>{tx('Erneut versuchen')}</Button>
       </div>
     );
   }
-  if (options.length === 0) {
+  if (view.status === 'empty') {
     return <p className="text-sm text-muted-foreground" data-vote-empty="">{tx('Für diese Abstimmung gibt es noch keine Auswahl.')}</p>;
   }
 
-  if (closed) {
-    const final = finalId ? options.find(o => o.id === finalId) : null;
+  if (view.status === 'closed') {
+    const final = view.final;
     return (
       <div className={`flex flex-col gap-4 ${className ?? ''}`} data-vote-state="closed">
         <div className="rounded-2xl border border-border bg-card p-4">
@@ -396,7 +205,7 @@ export function OptionVote({ port, vote, parentId, draftKey, closed: closedProp,
     );
   }
 
-  if (mode === 'done') {
+  if (view.status === 'done') {
     const last = mine[mine.length - 1];
     return (
       <div className={`flex flex-col gap-4 ${className ?? ''}`} data-vote-state="done">
@@ -435,7 +244,7 @@ export function OptionVote({ port, vote, parentId, draftKey, closed: closedProp,
 
   const fields = (
     <div className="grid gap-3 sm:grid-cols-2" data-vote-names="">
-      {vote.answer.fields.map(k => <Bound key={k} form={form} name={k} />)}
+      {view.fields.map(k => <Bound key={k} form={form} name={k} />)}
     </div>
   );
   const missingNote = tried && missing.length > 0 ? (
@@ -447,8 +256,8 @@ export function OptionVote({ port, vote, parentId, draftKey, closed: closedProp,
     <div role="alertdialog" aria-label={tx('Schon abgestimmt')} className="rounded-xl border border-border bg-muted p-3 text-sm" data-vote-double="">
       <p>{tx('{name} hat schon abgestimmt. Trotzdem eine weitere Zeile anlegen?').replace('{name}', nameNow())}</p>
       <div className="mt-2 flex flex-wrap gap-2">
-        <Button type="button" variant="outline" size="sm" className="min-h-11" onClick={() => { void send(undefined, true); }}>{tx('Ja, weitere Zeile')}</Button>
-        <Button type="button" variant="ghost" size="sm" className="min-h-11" onClick={() => setAskDouble(false)}>{tx('Abbrechen')}</Button>
+        <Button type="button" variant="outline" size="sm" className="min-h-11" onClick={view.confirmDouble}>{tx('Ja, weitere Zeile')}</Button>
+        <Button type="button" variant="ghost" size="sm" className="min-h-11" onClick={view.cancelDouble}>{tx('Abbrechen')}</Button>
       </div>
     </div>
   ) : null;

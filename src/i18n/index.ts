@@ -326,7 +326,7 @@ export const UI_CATALOG: Record<CoreLocale, Record<string, string>> = {
     "ppn_heading": "Öffentliche Seiten",
     "ppa_title": "Öffentliche Seiten",
     "ppa_subtitle": "Formulare und Seiten, die du per Link teilen kannst — ohne dass Besucher ein Konto brauchen.",
-    "ppa_empty": "Noch keine Seiten. Sag im Chat, welche öffentliche Seite du brauchst — sie wird dann gebaut und erscheint hier.",
+    "ppa_empty": "Noch keine Seiten. Mit „Neue Seite vom Agenten“ beschreibst du, welche öffentliche Seite du brauchst — sie wird dann gebaut und erscheint hier.",
     "ppa_origin_auto": "Vorschlag",
     "ppa_origin_user": "Eigene",
     "ppa_origin_agent": "KI-Seite",
@@ -687,6 +687,9 @@ export const UI_CATALOG: Record<CoreLocale, Record<string, string>> = {
     "nf_title": "Diese Seite gibt es nicht",
     "nf_message": "Unter „{path}“ liegt nichts — der Link ist veraltet oder vertippt.",
     "nf_back": "Zurück zum Dashboard",
+    "nf_flow_title": "Diesen Ablauf gibt es noch nicht",
+    "nf_flow_message": "Er ist geplant, wurde beim letzten Bau aber nicht fertig. Unter „Deine Anwendung“ steht, was fehlt.",
+    "nf_flow_link": "Zu „Deine Anwendung“",
     "ss_change_selection": "Auswahl ändern",
     "ss_missing": "Noch offen:",
     "le_add": "Hinzufügen",
@@ -738,6 +741,13 @@ export const UI_CATALOG: Record<CoreLocale, Record<string, string>> = {
     "wz_progress": "Schritt {n} von {total}",
     "wz_progress_label": "Schritt {n} von {total}: {label}",
     "wz_steps_nav": "Fortschritt",
+    "geo_use_position": "Meinen Standort verwenden",
+    "geo_locating": "Standort wird ermittelt …",
+    "geo_address_placeholder": "Oder Adresse suchen …",
+    "geo_remove": "Standort entfernen",
+    "geo_unavailable": "Dieses Gerät gibt keinen Standort her. Bitte eine Adresse suchen.",
+    "geo_denied": "Der Standort ist nicht freigegeben. Bitte freigeben oder eine Adresse suchen.",
+    "geo_failed": "Der Standort ließ sich nicht ermitteln. Bitte noch einmal versuchen oder eine Adresse suchen.",
     "up_choose": "Datei auswählen",
     "up_replace": "Andere Datei",
     "up_remove": "Datei entfernen",
@@ -1172,7 +1182,7 @@ export const UI_CATALOG: Record<CoreLocale, Record<string, string>> = {
     "ppn_heading": "Public pages",
     "ppa_title": "Public pages",
     "ppa_subtitle": "Forms and pages you can share via link — no account required for visitors.",
-    "ppa_empty": "No pages yet. Ask in the chat for the public page you need — it gets built and shows up here.",
+    "ppa_empty": "No pages yet. With “New page by the agent” you describe the public page you need — it gets built and shows up here.",
     "ppa_origin_auto": "Suggested",
     "ppa_origin_user": "Yours",
     "ppa_origin_agent": "AI page",
@@ -1533,6 +1543,9 @@ export const UI_CATALOG: Record<CoreLocale, Record<string, string>> = {
     "nf_title": "This page does not exist",
     "nf_message": "Nothing lives at “{path}” — the link is outdated or mistyped.",
     "nf_back": "Back to the dashboard",
+    "nf_flow_title": "This flow does not exist yet",
+    "nf_flow_message": "It is planned, but the last build did not finish it. “Your application” says what is missing.",
+    "nf_flow_link": "To “Your application”",
     "ss_change_selection": "Change selection",
     "ss_missing": "Still missing:",
     "le_add": "Add",
@@ -1584,6 +1597,13 @@ export const UI_CATALOG: Record<CoreLocale, Record<string, string>> = {
     "wz_progress": "Step {n} of {total}",
     "wz_progress_label": "Step {n} of {total}: {label}",
     "wz_steps_nav": "Progress",
+    "geo_use_position": "Use my position",
+    "geo_locating": "Finding your position …",
+    "geo_address_placeholder": "Or search for an address …",
+    "geo_remove": "Remove location",
+    "geo_unavailable": "This device gives no position. Please search for an address.",
+    "geo_denied": "The position is not shared. Please allow it or search for an address.",
+    "geo_failed": "The position could not be found. Please try again or search for an address.",
     "up_choose": "Choose file",
     "up_replace": "Other file",
     "up_remove": "Remove file",
@@ -1794,7 +1814,15 @@ export const LABELS: Record<CoreLocale, LabelBundle> = {
         "lookups": {
           "rolle": {
             "leitungskraft": "Leitungskraft",
-            "sachbearbeitung": "Sachbearbeitung Fortbildung"
+            "sachbearbeitung": "Sachbearbeitung Fortbildung",
+            "mitarbeiter": "Mitarbeiter*in",
+            "sonstiges": "Sonstiges"
+          },
+          "standort": {
+            "ortenau": "Ortenau",
+            "stuttgart": "Stuttgart",
+            "aschaffenburg": "Aschaffenburg",
+            "sonstige": "Sonstige"
           }
         }
       },
@@ -1844,14 +1872,9 @@ export const LABELS: Record<CoreLocale, LabelBundle> = {
         },
         "lookups": {
           "status": {
-            "antrag_gestellt": "Antrag gestellt",
-            "stellungnahme": "Stellungnahme Vorgesetzte/r",
-            "abstimmung": "Abstimmung Leitungskräfte",
-            "ueberarbeitung": "Überarbeitung",
+            "beantragt": "Beantragt",
             "genehmigt": "Genehmigt",
-            "abgelehnt": "Abgelehnt",
-            "abrechnung": "Abrechnung",
-            "zahlung_offen": "Zahlung offen",
+            "abgewiesen": "Abgewiesen",
             "abgeschlossen": "Abgeschlossen"
           },
           "genehmigung_vorschlag": {
@@ -1903,11 +1926,11 @@ export const LABELS: Record<CoreLocale, LabelBundle> = {
         "lookups": {}
       },
       "personen": {
-        "name": "Persons",
+        "name": "People",
         "app_id": "6b043a9deed16d3125fbe8d9",
         "fields": {
-          "vorname": "First Name",
-          "nachname": "Last Name",
+          "vorname": "First name",
+          "nachname": "Last name",
           "email": "Email",
           "rolle": "Role",
           "abteilung": "Department",
@@ -1916,7 +1939,15 @@ export const LABELS: Record<CoreLocale, LabelBundle> = {
         "lookups": {
           "rolle": {
             "leitungskraft": "Manager",
-            "sachbearbeitung": "Training Administrator"
+            "sachbearbeitung": "Training Administration",
+            "mitarbeiter": "Employee",
+            "sonstiges": "Other"
+          },
+          "standort": {
+            "ortenau": "Ortenau",
+            "stuttgart": "Stuttgart",
+            "aschaffenburg": "Aschaffenburg",
+            "sonstige": "Other"
           }
         }
       },
@@ -1925,55 +1956,50 @@ export const LABELS: Record<CoreLocale, LabelBundle> = {
         "app_id": "6b043a9d28c5fd1c6f783c12",
         "fields": {
           "antragsteller": "Applicant",
-          "titel": "Event Title",
+          "titel": "Event title",
           "veranstalter": "Organizer",
-          "ort": "Event Location or Digital Format",
-          "zielgruppe": "Target Group",
+          "ort": "Event location or digital format",
+          "zielgruppe": "Target group",
           "beginn": "Start",
           "ende": "End",
-          "arbeitsbefreiung_tage": "Release from Work in Days",
-          "arbeitsbefreiung_stunden": "Release from Work in Hours",
-          "kosten_unterkunft_verpflegung": "Accommodation and Meals Costs (€)",
-          "kursgebuehren": "Course Fees (€)",
-          "fahrtkosten": "Travel Costs (€)",
-          "gesamtkosten": "Total Costs (€)",
-          "ausschreibung": "Course Announcement or Conference Program",
-          "ausschreibung_link": "Link to Announcement",
-          "leitungskraft": "Responsible Manager",
-          "weitere_leitungskraefte": "Additional Managers (at least three)",
+          "arbeitsbefreiung_tage": "Work release in days",
+          "arbeitsbefreiung_stunden": "Work release in hours",
+          "kosten_unterkunft_verpflegung": "Accommodation and meals costs (€)",
+          "kursgebuehren": "Course fees (€)",
+          "fahrtkosten": "Travel costs (€)",
+          "gesamtkosten": "Total costs (€)",
+          "ausschreibung": "Course announcement or conference program",
+          "ausschreibung_link": "Link to announcement",
+          "leitungskraft": "Responsible manager",
+          "weitere_leitungskraefte": "Additional managers (at least three)",
           "status": "Status",
           "genehmigung_vorschlag": "Approval",
-          "kategorie": "Training Category",
-          "fortbildungstage": "Training Days (days)",
-          "fortbildungsstunden": "Training Hours",
-          "dienstbefreiung_tage": "Release from Duty in Days",
-          "dienstbefreiung_stunden": "Release from Duty in Hours",
-          "kostenuebernahme": "Cost Coverage Amount (€)",
-          "eigenanteil": "Personal Contribution (€)",
-          "restanspruch_tage": "Remaining Training Days Entitlement (2 years)",
-          "beginn_zeitraum": "Start of 2-Year Period",
+          "kategorie": "Training category",
+          "fortbildungstage": "Training days (days)",
+          "fortbildungsstunden": "Training hours",
+          "dienstbefreiung_tage": "Official leave in days",
+          "dienstbefreiung_stunden": "Official leave in hours",
+          "kostenuebernahme": "Cost coverage amount (€)",
+          "eigenanteil": "Personal contribution (€)",
+          "restanspruch_tage": "Remaining training days entitlement (2 years)",
+          "beginn_zeitraum": "Start of 2-year period",
           "bemerkung": "Remark",
           "genehmigt_am": "Approved on",
-          "mitteilung_antragsteller": "Applicant has been informed (incl. remaining training days)",
-          "tatsaechliche_kosten": "Actual Total Costs (€)",
-          "abrechnung_datum": "Settlement Date",
-          "abrechnung_bemerkung": "Settlement Remark",
-          "zahlungsart": "Payment Type",
-          "zahlungsbetrag": "Payment Amount (€)",
-          "zahlungseingang": "Payment Received or Made",
-          "zahlungseingang_datum": "Payment Received Date",
-          "abschluss_datum": "Process Completed on"
+          "mitteilung_antragsteller": "Applicant was informed (incl. remaining training days)",
+          "tatsaechliche_kosten": "Actual total costs (€)",
+          "abrechnung_datum": "Settlement date",
+          "abrechnung_bemerkung": "Settlement remark",
+          "zahlungsart": "Payment type",
+          "zahlungsbetrag": "Payment amount (€)",
+          "zahlungseingang": "Payment received or made",
+          "zahlungseingang_datum": "Payment received date",
+          "abschluss_datum": "Case completed on"
         },
         "lookups": {
           "status": {
-            "antrag_gestellt": "Request Submitted",
-            "stellungnahme": "Supervisor Statement",
-            "abstimmung": "Manager Consultation",
-            "ueberarbeitung": "Revision",
+            "beantragt": "Requested",
             "genehmigt": "Approved",
-            "abgelehnt": "Rejected",
-            "abrechnung": "Settlement",
-            "zahlung_offen": "Payment Pending",
+            "abgewiesen": "Rejected",
             "abgeschlossen": "Completed"
           },
           "genehmigung_vorschlag": {
@@ -1984,12 +2010,12 @@ export const LABELS: Record<CoreLocale, LabelBundle> = {
             "kategorie_1": "Category 1",
             "kategorie_2": "Category 2",
             "kategorie_3": "Category 3",
-            "fachtag": "Professional Day"
+            "fachtag": "Professional day"
           },
           "zahlungsart": {
-            "eigenanteil_anfordern": "Personal Contribution Will Be Requested",
-            "restbetrag_ueberweisen": "Remaining Amount Will Be Transferred",
-            "keine_zahlung": "No Payment Required"
+            "eigenanteil_anfordern": "Personal contribution will be requested",
+            "restbetrag_ueberweisen": "Remaining amount will be transferred",
+            "keine_zahlung": "No payment required"
           }
         }
       },
@@ -2000,8 +2026,8 @@ export const LABELS: Record<CoreLocale, LabelBundle> = {
           "antrag": "Training Request",
           "leitungskraft": "Manager",
           "entscheidung": "Feedback",
-          "kommentar": "Comment or Query",
-          "datum": "Feedback Date"
+          "kommentar": "Comment or query",
+          "datum": "Feedback date"
         },
         "lookups": {
           "entscheidung": {

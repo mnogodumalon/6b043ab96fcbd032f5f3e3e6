@@ -41,6 +41,9 @@ export interface OccupancyOptions {
   resource?: string | null;
   /** Count cancelled/free records as occupied too (default false). */
   includeFree?: boolean;
+  /** Keep the MOMENTS (`YYYY-MM-DDTHH:MM`, local time as the platform stores it — never converted) instead of
+   *  days: a period by the hour (`periodIsFree`). */
+  times?: boolean;
 }
 
 type RecordLike = { fields: Record<string, unknown> };
@@ -54,6 +57,14 @@ function keyOf(v: unknown): string | undefined {
   if (v === undefined || v === null || v === '') return undefined;
   if (typeof v === 'object' && 'key' in (v as object)) return String((v as { key: unknown }).key);
   return String(v);
+}
+
+/** F1/F2: the ONE reading of „this record takes nothing“ — its status is one the plan says frees (a
+ *  cancelled booking, a cancelled registration, a cancelled stay). Occupancy, slots and places use it. */
+export function isFreed(r: { fields: Record<string, unknown> }, rule: { statusField?: string | null; freeKeys?: readonly string[] | null }): boolean {
+  if (!rule.statusField || !rule.freeKeys || rule.freeKeys.length === 0) return false;
+  const k = keyOf(r.fields[rule.statusField]);
+  return Boolean(k && rule.freeKeys.includes(k));
 }
 
 /** A stored reference (REST URL, grant ref, bare id) points at `id`? */
@@ -71,22 +82,27 @@ export function occupancyFor(
 ): OccupancyRange[] {
   const rule = occupancyRuleOf(entity);
   if (!rule) return [];
-  const freeKeys = new Set(rule.freeKeys ?? []);
   const resourceId = opts.resource ? String(opts.resource) : null;
   return records
     .filter(r => {
       if (rule.resource && resourceId && !refMatches(r.fields[rule.resource], resourceId)) return false;
-      if (!opts.includeFree && rule.statusField && freeKeys.size > 0) {
-        const k = keyOf(r.fields[rule.statusField]);
-        if (k && freeKeys.has(k)) return false;
-      }
-      return true;
+      return opts.includeFree || !isFreed(r, rule);
     })
     .map(r => ({
-      start: String(r.fields[rule.from] ?? '').slice(0, 10),
-      end: r.fields[rule.to] ? String(r.fields[rule.to]).slice(0, 10) : null,
+      start: String(r.fields[rule.from] ?? '').slice(0, opts.times ? 16 : 10),
+      end: r.fields[rule.to] ? String(r.fields[rule.to]).slice(0, opts.times ? 16 : 10) : null,
     }))
     .filter(b => b.start);
+}
+
+/** A period by the hour [from, to) — is it free of every taken one? Moments are local ISO strings without a
+ *  zone, as the platform stores them (`2026-12-03T18:00:00` → `2026-12-03T18:00`), compared as text: no
+ *  conversion in the browser. The end is exclusive (18–20 and 20–22 do not overlap); it must lie after the
+ *  start; a period over midnight is one period. */
+export function periodIsFree(from: string | null | undefined, to: string | null | undefined, taken: readonly OccupancyRange[]): boolean {
+  const a = String(from ?? '').slice(0, 16), b = String(to ?? '').slice(0, 16);
+  if (!a || !b || !(a < b)) return false;
+  return !taken.some(t => t.start.slice(0, 16) < b && a < String(t.end ?? t.start).slice(0, 16));
 }
 
 
@@ -100,6 +116,6 @@ export function takenIdsFrom(rule: TakenRule, records: { fields: Record<string, 
     const id = s.replace(/\/+$/, '').split('/').pop();
     if (id) out.add(id);
   };
-  for (const r of records) add(r.fields[rule.field]);
+  for (const r of records) if (!isFreed(r, rule)) add(r.fields[rule.field]);
   return out;
 }

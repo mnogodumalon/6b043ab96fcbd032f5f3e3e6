@@ -1,8 +1,4 @@
-import type { Fortbildungsantraege, Personen, RueckmeldungenDerLeitungskraefte } from './app';
-
-export type EnrichedPersonen = Personen & {
-  standortName: string;
-};
+import type { Fortbildungsantraege, RueckmeldungenDerLeitungskraefte } from './app';
 
 export type EnrichedFortbildungsantraege = Fortbildungsantraege & {
   antragstellerName: string;

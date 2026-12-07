@@ -17,6 +17,9 @@ const SURFACE = '_public/surface.json';
 const REGISTRY = join(PAGES_DIR, 'registry.tsx');
 // Scaffold files — generator-owned, not subject to the page rules.
 const SCAFFOLD = new Set(['PublicPage.tsx', 'PublicFormPage.tsx', 'registry.tsx']);
+// The plan's DESIGNED pages (public-page-design): generated from hook + design with every build —
+// their workings are proven over the generator (tests), not read off a source a lane wrote.
+const DESIGNED = /(^|[\\/])designed[\\/]/;
 
 // The '@/' modules a public page may import. Everything else on '@/' is the
 // authenticated dashboard side. Entries ending in '/' allow the subtree.
@@ -741,7 +744,7 @@ if (pageOnly && !existsSync(fileArg)) {
 const pageFiles = pageOnly
   ? [fileArg]
   : existsSync(PAGES_DIR)
-    ? walk(PAGES_DIR).filter(f => !SCAFFOLD.has(basename(f)))
+    ? walk(PAGES_DIR).filter(f => !SCAFFOLD.has(basename(f)) && !DESIGNED.test(f))
     : [];
 for (const file of pageFiles) {
   const src = readFileSync(file, 'utf8');
@@ -1173,13 +1176,17 @@ function checkEndpoint(slug, ep, pageSrc, pageFile, where = SURFACE) {
   //     visitor type the number produces duplicates and editable ids (live:
   //     three pages, one of them `ANF-<day>` for every request of a day).
   //     Numbers come from the platform or a tool after the record exists.
+  //     A number the visitor CHOOSES from a bounded stock the plan names (a page
+  //     setting's values, a unit's key — the seat number per row) is a choice,
+  //     not an identifier: the surface lists it in `chosen` (live theater build 6) — and so is a number the plan
+  //     has the visitor TYPE that is not the new record's own identity (`typed`: their membership number, fleet G10/V4).
   if (ep.op === 'create') {
     const ID_KEY = /(nummer|number|_nr)$/i;
     const NOT_ID = /(telefon|phone|mobil|handy|fax|haus|steuer|ust|iban|bic|konto|sozial|versicher|rente|pass|ausweis|zimmer|raum|platz|tisch|seiten|artikel|teile|serien|fahrgestell|chassis|vin)/i;
     const bags = [['fields', ep.fields || []], ['preset_fields', Object.keys(ep.preset_fields || {})], ['default_fields', Object.keys(ep.default_fields || {})]];
     for (const [bag, keys] of bags) {
       for (const key of keys) {
-        if (!ID_KEY.test(key) || NOT_ID.test(key)) continue;
+        if (!ID_KEY.test(key) || NOT_ID.test(key) || (bag === 'fields' && [...(ep.chosen || []), ...(ep.typed || [])].includes(key))) continue;
         errors.push(`${where}: page '${slug}' endpoint '${ep.entity}' puts the identifier '${key}' into ${bag} — a public page never assigns numbers: computed in the browser they collide (one live page wrote the same number for every request of a day), preset they are placeholders, typed by the visitor they are editable. Drop '${key}' from the page; the platform or a tool numbers the record after it exists, and the success page shows the reference the layer generates`);
       }
     }
@@ -1359,8 +1366,32 @@ if (pageOnly) {
     }
   }
   const own = parsed.filter(([, frag]) => frag && frag.component === component);
-  const mine = own.length ? own : (parsed.length === 1 ? parsed : []);
+  let mine = own.length ? own : (parsed.length === 1 ? parsed : []);
   const stagedSrc = readFileSync(fileArg, 'utf8');
+  // custom-block spec, step 2: a page the generator wrote a hook for (src/lib/journey/pages/<Component>.ts) is
+  // its SURFACE only — it calls its own hook and wires nothing next to it (like a flow page next to its flow
+  // hook, check-intents); its declaration comes from the plan, so no fragment is read for it
+  const hookFile = join('src', 'lib', 'journey', 'pages', `${component}.ts`);
+  const hookSrc = existsSync(hookFile) ? readFileSync(hookFile, 'utf8') : '';
+  if (/custom-block spec, step 2/.test(hookSrc)) {
+    const hookName = `use${component}Page`;
+    if (!new RegExp(`from\\s+['"]@/lib/journey/pages/${component}['"]`).test(stagedSrc) || !new RegExp(`\\b${hookName}\\(`).test(stagedSrc)) {
+      errors.push(`${fileArg}: this page has its own generated hook — import { ${hookName} } from '@/lib/journey/pages/${component}' and draw what it returns (forms, pick(), several(), items, send(), sent); it owns loading, the forms and the send`);
+    }
+    const raw = [
+      [/\b(?:useStepForm|useJourneySubmit|useLiveList|useRecordSearch|createPublicPort|usePublicPage|usePublicEntry|usePublicList)\s*\(/, 'builds its own form, list, door or send'],
+      [/from\s+['"]@\/lib\/publicClient['"]/, 'imports the public client'],
+      [/\bfetch\s*\(|\bXMLHttpRequest\b/, 'calls the network itself'],
+    ];
+    for (const [re, what] of raw) {
+      const m = re.exec(stagedSrc);
+      if (m) {
+        const line = stagedSrc.slice(0, m.index).split('\n').length;
+        errors.push(`${fileArg}:${line}: the page ${what} next to its generated hook ${hookName} — the hook owns loading, forms, checks and the send; draw what it returns, nothing else`);
+      }
+    }
+    mine = [];
+  }
   for (const [f, frag] of mine) {
     const slug = frag.slug || basename(f, '.surface.json');
     if (!Array.isArray(frag.endpoints) || frag.endpoints.length === 0) {
@@ -1419,6 +1450,15 @@ if (existsSync(REGISTRY)) {
     if (!registrySlugs.has(m[1]) && varFiles.has(m[2])) registrySlugs.set(m[1], varFiles.get(m[2]));
   }
 }
+// The plan's DESIGNED pages are registered by the generator in `designed/index.ts` (the route reads
+// it before registry.tsx) — a surface entry `designed/<Page>` is reachable through it.
+const DESIGNED_REGISTRY = join(PAGES_DIR, 'designed', 'index.ts');
+if (existsSync(DESIGNED_REGISTRY)) {
+  const DESIGNED_RE = /['"]([\w-]+)['"]\s*:\s*lazy\(\s*\(\)\s*=>\s*import\(\s*['"]@\/pages\/public\/(designed\/[\w.-]+)['"]\s*\)\s*\)/g;
+  const src = readFileSync(DESIGNED_REGISTRY, 'utf8');
+  let m;
+  while ((m = DESIGNED_RE.exec(src)) !== null) if (!registrySlugs.has(m[1])) registrySlugs.set(m[1], m[2]);
+}
 
 let surface = null;
 if (existsSync(SURFACE)) {
@@ -1463,7 +1503,10 @@ for (const [slug, page] of surfacePages) {
   // a page is a dead end. Live proof: an invitation page demanded
   // ?sitzungId=… and nothing in the whole dashboard produced one — correct
   // and unreachable at the same time.
-  const src = existsSync(join(PAGES_DIR, `${page.component}.tsx`))
+  // a DESIGNED page's source is the generator's thin wrapper (hook + renderer): its workings are
+  // proven over the generator's tests, the source rules below read lane-written pages only
+  const designedPage = DESIGNED.test(String(page.component || ''));
+  const src = !designedPage && existsSync(join(PAGES_DIR, `${page.component}.tsx`))
     ? readFileSync(join(PAGES_DIR, `${page.component}.tsx`), 'utf8')
     : '';
   const readsParam = /useSearchParams|searchParams|URLSearchParams/.test(src);
@@ -1538,7 +1581,7 @@ for (const [slug, page] of surfacePages) {
   {
     const module = registrySlugs.get(slug);
     const pageFile = module ? join(PAGES_DIR, `${module}.tsx`) : null;
-    const pageSrc = pageFile && existsSync(pageFile) ? readFileSync(pageFile, 'utf8') : null;
+    const pageSrc = pageFile && !designedPage && existsSync(pageFile) ? readFileSync(pageFile, 'utf8') : null;
     for (const ep of page.endpoints || []) checkEndpoint(slug, ep, pageSrc, pageFile);
     // The plan runner writes through the public port, and the port creates
     // through EVERY create endpoint of the page. A hand-written

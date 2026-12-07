@@ -72,7 +72,7 @@ export function Layout() {
       }
       // #d24601 = text-action-orange-dark der Widget-Library (here-Optik)
       style.textContent = onDashboard
-        ? 'a { color: #d24601 !important; font-weight: 500; cursor: default; }'
+        ? 'a { color: var(--nav-here, #d24601) !important; font-weight: 500; cursor: default; }'
         : '';
       return true;
     };

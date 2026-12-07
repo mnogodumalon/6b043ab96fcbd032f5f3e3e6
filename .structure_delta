@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "changes": [
+    {
+      "kind": "options_changed",
+      "entity": "fortbildungsantraege",
+      "field": "status",
+      "added": [
+        "abgewiesen",
+        "beantragt"
+      ],
+      "removed": [
+        "abgelehnt",
+        "abrechnung",
+        "abstimmung",
+        "antrag_gestellt",
+        "stellungnahme",
+        "ueberarbeitung",
+        "zahlung_offen"
+      ]
+    },
+    {
+      "kind": "options_changed",
+      "entity": "personen",
+      "field": "rolle",
+      "added": [
+        "mitarbeiter",
+        "sonstiges"
+      ],
+      "removed": []
+    },
+    {
+      "kind": "type_changed",
+      "entity": "personen",
+      "field": "standort",
+      "old_fulltype": "applookup/select",
+      "new_fulltype": "lookup/select"
+    }
+  ],
+  "counts": {
+    "options_changed": 2,
+    "type_changed": 1
+  },
+  "harmless_only": false
+}

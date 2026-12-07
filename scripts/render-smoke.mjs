@@ -28,11 +28,12 @@
 // Env:     RENDER_SMOKE_ALIASES = JSON {importPath: absoluteFile} — extra
 //          module aliases (the local test harness stubs @/components/ui/*).
 
-import { existsSync, readFileSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync, mkdirSync, writeFileSync, rmSync, appendFileSync } from 'node:fs';
 import { join, resolve, dirname } from 'node:path';
 import { execSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
+import { format as formatConsole } from 'node:util';
 
 const ROOT = process.cwd();
 const SURFACE = '_public/surface.json';
@@ -57,16 +58,43 @@ const stagedFiles = [];
 let keep = false;
 let jsonOut = null;
 let prepareOnly = false;   // `--prepare`: fetch jsdom once, before the lanes start, then exit
+// `--certain-only` (the gate band and check-staging, D 30.11.2026): only a CERTAIN finding is red —
+// the page does not exist, does not bundle, crashes, or sends what the platform's door refuses or
+// what must never leave (a field the grant does not list, a required field missing, a place without
+// its info, the door's preset parent, personal data without consent, the page-wide door of a page
+// with a door per record). Everything else is concluded from made-up records and a mocked door and
+// can be wrong about a right page (retest on 0.0.583: three false alarms in eight builds cost two
+// flows and a whole Phase 2): it is DISPUTED — written to .smoke/disputed.jsonl, the page stays.
+let certainOnly = false;
 for (let i = 0; i < argv.length; i++) {
   if (argv[i] === '--page' && argv[i + 1]) onlySlugs.push(argv[++i]);
   else if (argv[i] === '--staged' && argv[i + 1]) stagedFiles.push(argv[++i]);
   else if (argv[i] === '--keep') keep = true;
   else if (argv[i] === '--prepare') prepareOnly = true;
+  else if (argv[i] === '--certain-only') certainOnly = true;
   else if (argv[i] === '--json' && argv[i + 1]) jsonOut = argv[++i];
 }
 
 const errors = [];
 const warnings = [];
+const CERTAIN = [
+  /does not exist$/,
+  /^does not bundle/,
+  /^crashes (while|when|after|on) /,
+  /^sends a place the platform refuses/,
+  /^sends a choice the platform refuses/,
+  /^sends a value the platform refuses/,
+  /^sends without a field the grant requires/,
+  /^sends a field the grant does not list/,
+  /^sends the parent reference the record's door presets/,
+  /^sends personal data without consent/,
+  /^talks through the page-wide door/,
+  // a designed page draws every input through the form (its ids are the layer's): certain there
+  /^step \S+ asks for .+ and shows no input for it$/,
+];
+function isCertain(msg) { return CERTAIN.some(re => re.test(String(msg))); }
+// the message part of a global error line (`<file>: render-smoke '<slug>': <message>`)
+function messageOf(line) { const m = /render-smoke '[^']*': ([\s\S]*)$/.exec(String(line)); return m ? m[1] : null; }
 const report = [];
 
 function readJson(rel) {
@@ -268,7 +296,26 @@ function writtenKeys(src) {
   return out;
 }
 const planData = readJson('.plan.json');
-function plannedFields(page) {
+// custom-block spec, step 3: the fields of the entries a DRAWN custom block owns (it chooses some, the page asks the
+// rest per chosen entry, after the choice) — no control for them before the visitor chose in the block
+function blockOwned(page, doc) {
+  if (!planData || !doc || !doc.querySelector('[data-custom-block]')) return new Set();
+  const pg = (planData.public_pages || []).find(p => p && p.slug === page.slug);
+  const entry = pg && pg.entry;
+  const kids = entry && entry.children;
+  const out = new Set();
+  for (const b of (entry && entry.customBlocks) || []) {
+    if (b && b.kind === 'input' && kids && b.binds === kids.entity) for (const f of kids.fields || []) out.add(`${kids.entity}.${f.key}`);
+  }
+  return out;
+}
+
+function plannedFields(page, doc = null) {
+  const owned = blockOwned(page, doc);
+  return plannedFieldsAll(page).filter(f => !owned.has(`${f.entity}.${f.key}`));
+}
+
+function plannedFieldsAll(page) {
   if (!planData) return [];
   const out = [];
   if (page.internal) {
@@ -300,11 +347,27 @@ function plannedFields(page) {
       const mine = writtenKeys(src).filter(w => w.how === 'values' || w.how === 'link');
       codeSets = new Set(mine.map(w => `${w.entity}.${w.key}`));
       const vote = pg && pg.vote && pg.vote.answer;
-      if (vote && /<OptionVote\b/.test(src)) blockSets = new Set([vote.optionRef, vote.choice, vote.parentRef].filter(Boolean).map(k => `${vote.entity}.${k}`));
+      if (vote && /<(?:OptionVote|DesignedVote)\b|\bvote:\s*DesignedVote\b/.test(src)) blockSets = new Set([vote.optionRef, vote.choice, vote.parentRef].filter(Boolean).map(k => `${vote.entity}.${k}`));
     } catch { /* no source — the Soll stays as it is */ }
+    // public-page-design, shape `entry`: a DESIGNED entry page fills the references and keys its plan
+    // gives it itself (`.plan.json` → `entry`) — the link's record, the one record it shows, the key
+    // and the device code. Several shown records are a choice and keep their control.
+    const entry = pg && pg.entry && /(^|\/)designed\//.test(String(page.component || '')) ? pg.entry : null;
+    if (entry) {
+      // the reference to the shown record is the page's whenever it shows one: ONE record is shown (also
+      // when a slot, a capacity or a stock leaves one), several are a choice whose group carries the key
+      const own = [entry.linkRef && entry.linkRef.field, entry.keyField, ...(entry.deviceFields || []),
+        entry.subject ? entry.shownRef : null, entry.ownRef && entry.ownRef.field].filter(Boolean);
+      for (const k of own) blockSets.add(`${entry.entity}.${k}`);
+      // S2-3: the children's own reference to the shown record is the page's too (the seat's performance)
+      if (entry.children && entry.children.subjectRef) blockSets.add(`${entry.children.entity}.${entry.children.subjectRef}`);
+    }
     for (const c of (pg && pg.creates) || []) {
+      // gap b: a field asked only under a condition (`show_when`) is not asked while it does not hold
+      const conditional = new Set((c.show_when || []).map(sw => sw && sw.field).filter(Boolean));
       for (const [k, src] of Object.entries(c.fields || {})) {
         if (!(String(src).startsWith('user') || src === 'picked')) continue;
+        if (conditional.has(k)) continue;
         if (pageSets.has(`${c.entity}.${k}`) || codeSets.has(`${c.entity}.${k}`) || blockSets.has(`${c.entity}.${k}`)) continue;
         if (src === 'picked' && codeSets.has(`${c.entity}.*`)) continue;
         if (src === 'picked') {
@@ -319,21 +382,134 @@ function plannedFields(page) {
 }
 // The plan's restrictions on a pick of this entity — a public list's filter AND a
 // flow's `reads[].filter` (scaffold, 03.11.2026: the flow's precondition „KI-Ergebnis
-// leer“ lived only in the reads, so the smoke picked a record the page rightly
-// refused). `eq` sets the value, `empty` clears the field; `value: null` = clear.
-function plannedConditions(entity) {
+// leer“ lived only in the reads, so the smoke picked a record the page rightly refused).
+// The whole filters, not just their `eq` parts (30.11.2026, retest on 0.0.583: two flows were held
+// back with „picks … and shows no option although 3 records are served“ — „offen UND überfällig“
+// is a date before today, every synthetic date lies after it; a role „eines von“ was never met).
+// Every condition form of the plan grammar (answer_schema.OPS) can be met here, typed by the field.
+function plannedFilters(entity) {
   if (!planData) return [];
   const out = [];
+  const seen = new Set();
   const take = (flt) => {
-    for (const c of ((flt && flt.conditions) || [])) {
-      if (!c || !c.field) continue;
-      if ((c.op === 'eq' || c.op === '==' || c.op === 'is') && typeof c.value === 'string') out.push({ field: c.field, value: c.value });
-      else if (c.op === 'empty') out.push({ field: c.field, value: null });
-    }
+    if (!flt || !Array.isArray(flt.conditions) || !flt.conditions.length) return;
+    const key = JSON.stringify(flt);
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push({ mode: flt.mode === 'any' ? 'any' : 'all',
+               conditions: flt.conditions.filter(c => c && c.field).map(c => (c.op === '==' || c.op === 'is' ? { ...c, op: 'eq' } : c)) });
   };
   for (const pg of planData.public_pages || []) for (const l of (pg && pg.lists) || []) if (l && l.entity === entity) take(l.filter);
   for (const fl of planData.flows || []) for (const r of (fl && fl.reads) || []) if (r && r.entity === entity) take(r.filter);
   return out;
+}
+function condValues(v) {
+  if (Array.isArray(v)) return v.map(x => String(x));
+  const s = String(v ?? '');
+  return s.includes('|') ? s.split('|').map(x => x.trim()).filter(Boolean) : [s];
+}
+function condDay(v) {
+  if (v && typeof v === 'object' && (v.rel === 'today' || v.rel === 'now')) return isoDate(Number(v.days || 0));
+  const s = String(v ?? '').trim();
+  if (s === 'today' || s === 'now') return isoDate(0);
+  const rel = /^([+-]\d+)d$/.exec(s);
+  if (rel) return isoDate(Number(rel[1]));
+  return s.slice(0, 10);
+}
+function shiftDay(iso, n) {
+  const d = new Date(`${iso}T12:00:00Z`);
+  if (Number.isNaN(d.getTime())) return iso;
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+function truthy(v) { return v === true || ['true', '1', 'ja', 'yes'].includes(String(v).toLowerCase()); }
+function fieldKind(entity, key) {
+  const ft = String((control(entity, key) || {}).fulltype || 'string/text');
+  if (ft.startsWith('bool')) return 'bool';
+  if (ft.startsWith('int') || ft.startsWith('number')) return 'number';
+  if (ft.startsWith('date/datetime')) return 'datetime';
+  if (ft.startsWith('date')) return 'date';
+  if (ft.startsWith('multiplelookup')) return 'multilookup';
+  if (ft.startsWith('lookup')) return 'lookup';
+  if (ft.startsWith('multipleapplookup') || ft.startsWith('applookup')) return 'record';
+  if (ft.startsWith('file') || ft.startsWith('signature') || ft === 'geo') return 'other';
+  return 'text';
+}
+// does a stored value meet one condition (the client twin's reading)
+function meets(entity, c, v) {
+  const kind = fieldKind(entity, c.field);
+  const empty = v === null || v === undefined || v === '' || (Array.isArray(v) && v.length === 0);
+  if (c.op === 'empty') return empty;
+  if (c.op === 'not_empty') return !empty;
+  if (empty) return c.op === 'ne' || c.op === 'not_in';
+  const vals = condValues(c.value);
+  if (kind === 'bool') return c.op === 'eq' ? truthy(v) === truthy(c.value) : c.op === 'ne' ? truthy(v) !== truthy(c.value) : false;
+  if (kind === 'number') {
+    const n = Number(v), w = Number(vals[0]);
+    switch (c.op) {
+      case 'eq': return n === w; case 'ne': return n !== w; case 'gt': return n > w; case 'gte': return n >= w;
+      case 'lt': return n < w; case 'lte': return n <= w;
+      case 'in': return vals.map(Number).includes(n); case 'not_in': return !vals.map(Number).includes(n);
+      default: return false;
+    }
+  }
+  if (kind === 'date' || kind === 'datetime') {
+    const d = String(v).slice(0, 10), w = condDay(c.value);
+    switch (c.op) {
+      case 'eq': return d === w; case 'ne': return d !== w; case 'gt': return d > w; case 'gte': return d >= w;
+      case 'lt': return d < w; case 'lte': return d <= w; default: return false;
+    }
+  }
+  const have = Array.isArray(v) ? v.map(String) : [String(v)];
+  switch (c.op) {
+    case 'eq': return have.includes(vals[0]); case 'ne': return !have.includes(vals[0]);
+    case 'in': return have.some(h => vals.includes(h)); case 'not_in': return !have.some(h => vals.includes(h));
+    default: return false;
+  }
+}
+// a value of the field that meets the condition, or undefined when none can be made
+function meetingValue(entity, c, i) {
+  const kind = fieldKind(entity, c.field);
+  const ctl = control(entity, c.field) || {};
+  const vals = condValues(c.value);
+  if (c.op === 'empty') return null;
+  if (c.op === 'not_empty') { const v = fakeValue(entity, c.field, i); return v === null || v === '' ? undefined : v; }
+  if (kind === 'record' || kind === 'other') return undefined;
+  if (kind === 'bool') return c.op === 'eq' ? truthy(c.value) : c.op === 'ne' ? !truthy(c.value) : undefined;
+  if (kind === 'number') {
+    const w = Number(vals[0]);
+    if (!Number.isFinite(w)) return undefined;
+    return { eq: w, ne: w + 1, gt: w + 1, gte: w, lt: w - 1, lte: w, in: w, not_in: Math.max(...vals.map(Number).filter(Number.isFinite)) + 1 }[c.op];
+  }
+  if (kind === 'date' || kind === 'datetime') {
+    const w = condDay(c.value);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(w)) return undefined;
+    const day = { eq: w, ne: shiftDay(w, 1), gt: shiftDay(w, 1), gte: shiftDay(w, 1), lt: shiftDay(w, -1), lte: shiftDay(w, -1) }[c.op];
+    if (!day) return undefined;
+    return kind === 'datetime' ? `${day}T12:00:00` : day;
+  }
+  const options = Object.keys(ctl.lookup_data || {});
+  let pick;
+  if (c.op === 'eq' || c.op === 'in') pick = vals[0];
+  else if (c.op === 'ne' || c.op === 'not_in') pick = kind === 'text' ? `${labelOfField(entity, c.field)} Smoke` : options.find(o => !vals.includes(o));
+  if (pick === undefined || pick === '') return undefined;
+  return kind === 'multilookup' ? [pick] : pick;
+}
+function meetsFilter(entity, flt, fields) {
+  const hits = flt.conditions.map(c => meets(entity, c, fields[c.field]));
+  return flt.mode === 'any' ? hits.some(Boolean) : hits.every(Boolean);
+}
+// make `fields` meet the filter; false when a condition cannot be met with a made-up value
+function meetFilter(entity, flt, fields, i) {
+  const conds = flt.mode === 'any' ? flt.conditions.slice(0, 1) : flt.conditions;
+  for (const c of conds) {
+    if (!(c.field in fields)) return false;
+    if (meets(entity, c, fields[c.field])) continue;
+    const v = meetingValue(entity, c, i);
+    if (v === undefined) return false;
+    fields[c.field] = v;
+  }
+  return true;
 }
 function labelOfField(entity, key) {
   const c = apps[entity] && apps[entity].controls && apps[entity].controls[key];
@@ -555,7 +731,9 @@ function fakeValue(entity, key, i, recordsByEntity) {
   if (ft === 'string/email') return `smoke${i + 1}@example.invalid`;
   if (ft === 'string/tel') return `0951 00000${i + 1}`;
   if (ft === 'string/url') return `https://example.invalid/${i + 1}`;
-  if (ft.startsWith('file') || ft.startsWith('geo') || ft.startsWith('signature')) return null;
+  // a place as the API returns it: a point WITH its info
+  if (ft === 'geo') return { lat: 49.9 + i * 0.01, long: 11.5 + i * 0.01, info: `${label} ${i + 1}` };
+  if (ft.startsWith('file') || ft.startsWith('signature')) return null;
   return `${label} ${i + 1}`;
 }
 
@@ -636,6 +814,22 @@ function optionParentKeys(entity) {
   }
   return keys;
 }
+// The reference fields of `entity` that TAKE their target — a designed entry page's slot (the plan's blocking
+// `unique` on that reference) or capacity (`.plan.json` → public_pages[].entry.choices, a shown record taken).
+function slotKeys(entity) {
+  const out = [];
+  for (const pg of (planData && planData.public_pages) || []) {
+    const e = pg && pg.entry;
+    for (const c of (e && e.entity === entity && e.choices) || []) {
+      // a CAPACITY too (corpus G5, 04.12.2026): made-up registrations of 10, 20, … persons on the first event filled
+      // its 10 places, and the page rightly offered nothing — the takers go to the last record like a slot's
+      const k = c && c.source && c.source.kind === 'shown' && c.max && (c.max.each === 1 || c.max.stock) && c.taken
+        ? c.taken.keys[0] || c.taken.per : null;
+      if (k && !out.includes(k)) out.push(k);
+    }
+  }
+  return out;
+}
 const twinNames = {};   // entity → the one name value every synthetic record of a submission entity carries
 const twinMatrix = {};  // entity → true when the page is a matrix (EF-46): records 0 and 1 are ONE submission
 function syntheticRecords(entity, n) {
@@ -646,20 +840,43 @@ function syntheticRecords(entity, n) {
     const id = hex24(entity + ':' + i);
     const fields = {};
     for (const k of keys) fields[k] = fakeValue(entity, k, i);
-    // the plan's pick steps must find a record: the first one satisfies every
-    // `eq` condition a public list puts on this entity (a status the page scopes to)
-    if (i === 0) {
-      for (const { field, value } of plannedConditions(entity)) {
-        if (!(field in fields)) continue;
-        const ft = String((controls[field] && controls[field].fulltype) || '');
-        fields[field] = value === null ? null : ft.startsWith('multiplelookup') ? [value] : value;
-      }
-    }
     out[id] = { id, fields, created_at: `${isoDate(-i - 1)}T08:00:00`, updated_at: null };
+  }
+  // the plan's pick steps must find a record: every filter the plan puts on this entity (a public
+  // list's scope, a flow's read) is met by a record of its own — the first record takes the first
+  // filter, every further filter a record that does not meet it yet; one is added when none is
+  // left. A filter no made-up value can meet (a reference to a fixed id) stays unmet, visibly so.
+  {
+    const recs = Object.values(out);
+    let free = 1;
+    plannedFilters(entity).forEach((flt, k) => {
+      if (recs.some(r => meetsFilter(entity, flt, r.fields))) return;
+      let rec = k === 0 ? recs[0] : recs[free++];
+      if (!rec) {
+        const idx = recs.length;
+        const fields = {};
+        for (const key of keys) fields[key] = fakeValue(entity, key, idx);
+        rec = { id: hex24(entity + ':' + idx), fields, created_at: `${isoDate(-idx - 1)}T08:00:00`, updated_at: null };
+        recs.push(rec);
+        out[rec.id] = rec;
+      }
+      meetFilter(entity, flt, rec.fields, recs.indexOf(rec));
+    });
   }
   {
     const first = Object.values(out)[0];
     if (first) for (const k of optionParentKeys(entity)) for (const rec of Object.values(out)) rec.fields[k] = first.fields[k];
+  }
+  // a record that can be taken ONCE (a blocking `unique` on the reference to it — a slot): the made-up
+  // takers all point at the LAST made-up target, so the first one (the one that meets the page's filter)
+  // stays free. Before, each made-up booking took another slot, every slot page was „empty“ and the walk
+  // said „soll-missing“ about a page that was right (corpus D2, 02.12.2026).
+  for (const k of slotKeys(entity)) {
+    const t = targetAppId(control(entity, k) || {});
+    const ids = t ? refIdsOf(t) : [];
+    if (ids.length > 1) {
+      for (const rec of Object.values(out)) rec.fields[k] = `${PUBLIC_API_BASE}/grants/${GRANT_ID}/apps/${t}/records/${ids[ids.length - 1]}`;
+    }
   }
   const twins = submissionTwins(entity);
   if (twins) {
@@ -756,6 +973,20 @@ function keyFieldOf(cfg, entity) {
   }
   return null;
 }
+// F3: the platform answers ONE page of a list — at most the policy's max_records (100 when the grant
+// names none, `public_pages.DEFAULT_LIST_RECORDS`), from `offset` on; the rest needs the next offset
+function pageOf(map, url, max) {
+  const q = new URLSearchParams(String(url).split('?')[1] || '');
+  const cap = Number(max) || 100;
+  const size = Math.min(q.has('limit') ? Number(q.get('limit')) || cap : cap, cap);
+  const from = Number(q.get('offset')) || 0;
+  return Object.fromEntries(Object.entries(map).slice(from, from + size));
+}
+function maxOf(cfg, entity) {
+  const page = Object.values(cfg.pages || {})[0] || {};
+  const eps = (page.endpoints || []).filter(e => e.op !== 'create' && e.entity === entity);
+  return eps.reduce((m, e) => Math.max(m, Number(e.max_records) || 100), 0) || 100;
+}
 function projectList(cfg, entity, map) {
   const page = Object.values(cfg.pages || {})[0] || {};
   const ep = (page.endpoints || []).find(e => e.op !== 'create' && e.entity === entity);
@@ -788,7 +1019,6 @@ function projectList(cfg, entity, map) {
     }
   };
   const out = {};
-  let n = 0;
   for (const [id, rec] of Object.entries(map)) {
     const all = rec.fields || {};
     if (flt) {
@@ -797,11 +1027,9 @@ function projectList(cfg, entity, map) {
       const ok = flt.mode === 'any' ? results.some(Boolean) : results.every(Boolean);
       if (conds.length && !ok) continue;
     }
-    if (ep.max_records && n >= Number(ep.max_records)) break;
     const fields = {};
     for (const [k, v] of Object.entries(all)) if (keep.has(k)) fields[k] = v;
     out[id] = { ...rec, fields };
-    n++;
   }
   return out;
 }
@@ -825,6 +1053,62 @@ function consentViolation(entity, fields) {
   if (v === true || v === 'true' || v === 1) return null;
   const sent = pair.personal.filter(k => typeof fields[k] === 'string' && fields[k].trim());
   return sent.length ? `${entity}: ${sent.join(', ')} sent without „${pair.consent}“` : null;
+}
+
+// The platform refuses a geo value that is no point with its `info`
+// (400 illegal_field_value: "The given dict must contain the key 'info'") — the door here does too.
+function geoProblem(entity, fields) {
+  const controls = (apps[entity] || {}).controls || {};
+  for (const [k, v] of Object.entries(fields || {})) {
+    if (String((controls[k] || {}).fulltype || '') !== 'geo' || v === null || v === undefined) continue;
+    const ok = typeof v === 'object' && typeof v.lat === 'number' && typeof v.long === 'number' && typeof v.info === 'string' && v.info.trim();
+    if (!ok) return k;
+  }
+  return null;
+}
+function geoRefusal(entity, key, log, json) {
+  log.refused = [...(log.refused || []), `${entity}: ${key} (geo without info)`];
+  return json({ type: 'illegal_field_value', title: 'Illegal field value', control_identifier: key, control_type: 'geo',
+    detail: "The given dict must contain the key 'info', but doesn't.", status: 400 }, 400);
+}
+
+// The platform refuses a value its field's TYPE cannot hold (400 illegal_field_value) — as strict here
+// (0.0.598): a choice that is not one of the options (a free text, a label instead of the key, 0.0.591),
+// a yes/no that is no boolean (live: Dispo Zentrale 0.0.589, `bestaetigt: "true"` from a one-click), a
+// number that is no number, a date not `YYYY-MM-DD`, a date with time not `YYYY-MM-DDTHH:MM`.
+// Returns `{ key, why, type }` of the first such field, or null. Nothing leaves this door unjudged:
+// `VALUE_KINDS` names every fulltype family it decides (the completeness test reads it).
+const VALUE_KINDS = ['lookup', 'multiplelookup', 'bool', 'number', 'date/date', 'date/datetime', 'string', 'text', 'applookup', 'multipleapplookup', 'geo', 'file', 'signature'];
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+const MINUTE_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/;
+function choiceProblem(entity, fields) {
+  const controls = (apps[entity] || {}).controls || {};
+  for (const [k, v] of Object.entries(fields || {})) {
+    if (v === null || v === undefined || v === '') continue;
+    const ctrl = controls[k] || {};
+    const ft = String(ctrl.fulltype || '');
+    if (/^(multiple)?lookup\//.test(ft)) {
+      const options = ctrl.lookup_data && typeof ctrl.lookup_data === 'object' ? Object.keys(ctrl.lookup_data) : [];
+      if (!options.length) continue;
+      const keys = (Array.isArray(v) ? v : [v]).map(x => (x && typeof x === 'object' && 'key' in x ? x.key : x));
+      if (/^lookup\//.test(ft) && Array.isArray(v)) return { key: k, why: 'not an option', type: 'lookup' };
+      if (keys.some(x => !options.includes(String(x)))) return { key: k, why: 'not an option', type: 'lookup' };
+    } else if (/^bool/.test(ft)) {
+      if (typeof v !== 'boolean') return { key: k, why: `not a yes/no: ${JSON.stringify(v)}`, type: 'bool' };
+    } else if (/^number/.test(ft)) {
+      if (typeof v !== 'number' || !Number.isFinite(v)) return { key: k, why: `not a number: ${JSON.stringify(v)}`, type: 'number' };
+    } else if (ft === 'date/date') {
+      if (typeof v !== 'string' || !DAY_RE.test(v)) return { key: k, why: `not a date YYYY-MM-DD: ${JSON.stringify(v)}`, type: 'date' };
+    } else if (/^date\/datetime/.test(ft)) {
+      if (typeof v !== 'string' || !MINUTE_RE.test(v)) return { key: k, why: `not a date with time YYYY-MM-DDTHH:MM: ${JSON.stringify(v)}`, type: 'datetime' };
+    }
+  }
+  return null;
+}
+function choiceRefusal(entity, bad, log, json) {
+  log.refused = [...(log.refused || []), `${entity}: ${bad.key} (${bad.why})`];
+  return json({ type: 'illegal_field_value', title: 'Illegal field value', control_identifier: bad.key, control_type: bad.type,
+    detail: bad.type === 'lookup' ? 'The given value is not one of the options.' : `The given value does not fit the field (${bad.why}).`, status: 400 }, 400);
 }
 
 // ── 4. The mocked network ─────────────────────────────────────────────────────
@@ -854,6 +1138,34 @@ function makeFetch(cfg, log) {
       if (/public-pages\.json(\?|$)/.test(url)) return json(cfg);
       if (/\/locales\/[\w-]+\.json(\?|$)/.test(url)) return new Response('{}', { status: 404 });
       if (/\/version\.json(\?|$)/.test(url)) return json({ version: 'smoke' });
+      // The dashboard's own door routes (`/claude/public-doors/<ag>/<slug>[/<record>]`, publicDoors.ts):
+      // a QR / link of a page with a door per record is the record's OWN link, looked up there.
+      // 26.11.2026: unanswered, every QR view of such a page read „shows no join link“ and the
+      // whole Phase 2 was held back (two builds) — the mock now answers like the backend: every
+      // known parent record has its pair, an unknown record or a page without doors is a 404.
+      const dm = /\/claude\/public-doors\/[^/?]+\/([^/?]+)(?:\/([^/?]+))?(?:\?|$)/.exec(url);
+      if (dm) {
+        const slug = decodeURIComponent(dm[1]);
+        const pcfg = (cfg.pages || {})[slug];
+        const spec = pcfg && pcfg.door_per_record;
+        if (!spec || dm[2] === 'reconcile') return json({ detail: 'Für diese Seite gibt es keine Links je Datensatz.' }, 404);
+        const param = spec.param || 'tor';
+        const name = (pcfg.link_param && pcfg.link_param.name) || spec.link_param || 'id';
+        const loc = globalThis.window && globalThis.window.location;
+        const here = loc ? `${loc.origin}${loc.pathname}` : '/';
+        const stateOf = (id) => ({ read: doorIdsOf(id).read, write: doorIdsOf(id).write, enabled: true, whole: true, param,
+          link: `${here}#/public/${slug}?${encodeURIComponent(name)}=${id}&${param}=${doorIdsOf(id).read}.${doorIdsOf(id).write}` });
+        const parents = Object.keys(recordsFor(spec.entity));
+        if (!dm[2]) {
+          if (method === 'GET') return json({ doors: Object.fromEntries(parents.map(id => [id.toLowerCase(), stateOf(id)])) });
+          return json({ created: 0, kept: parents.length, failed: [] });
+        }
+        const rid = decodeURIComponent(dm[2]);
+        const known = parents.find(id => id.toLowerCase() === rid.toLowerCase());
+        if (!known) return json({ detail: 'Diesen Datensatz gibt es nicht.' }, 404);
+        if (method === 'DELETE') return new Response(null, { status: 204 });
+        return json(stateOf(known));
+      }
       const doorHit = /\/grants\//.test(url) ? doorOf(url) : null;
       const doorSpec = doorHit ? Object.values(cfg.pages || {}).map(p => p.door_per_record).find(Boolean) : null;
       if (doorHit && !doorSpec) return json({ type: 'about:blank', title: 'Not found', status: 404 }, 404);
@@ -893,6 +1205,14 @@ function makeFetch(cfg, log) {
         const entity = entityByAppId(m[1]);
         const page = Object.values(cfg.pages || {}).find(p => p.edit_own && p.edit_own.app_id === m[1]);
         const hdr = (name) => { const h = init && init.headers; if (!h) return null; if (typeof h.get === 'function') return h.get(name); return h[name] ?? h[name.toLowerCase()] ?? null; };
+        if (method === 'PATCH') {
+          let sent = {};
+          try { sent = JSON.parse(init && init.body || '{}').fields || {}; } catch { /* body not JSON */ }
+          const badGeo = entity ? geoProblem(entity, sent) : null;
+          const badChoice = choiceProblem(entity, sent);
+          if (badGeo) return geoRefusal(entity, badGeo, log, json);
+          if (badChoice) return choiceRefusal(entity, badChoice, log, json);
+        }
         log.mutations.push(`${method} ${m[1]} ${m[2]} key=${hdr('X-Record-Key') ? 'yes' : 'no'} token=${hdr('X-Captcha-Token') ? 'yes' : 'no'}`);
         if (!page) return json({ type: 'about:blank', title: 'Method not allowed', status: 405 }, 405);
         if (!hdr('X-Captcha-Token')) return json({ type: 'https://smoke.invalid/problems/captcha-required', title: 'Captcha required', status: 403 }, 403);
@@ -930,10 +1250,10 @@ function makeFetch(cfg, log) {
           if (entity === doorSpec.entity) return json({ type: 'about:blank', title: 'Not found', status: 404 }, 404);
           const ref = entity ? (doorSpec.refs || {})[entity] : null;
           const all = entity ? projectList(cfg, entity, recordsFor(entity)) : {};
-          if (!ref) return json(all);
-          return json(Object.fromEntries(Object.entries(all).filter(([id]) => refValueIs((recordsFor(entity)[id] || {}).fields?.[ref], doorHit.parent))));
+          if (!ref) return json(pageOf(all, url, maxOf(cfg, entity)));
+          return json(pageOf(Object.fromEntries(Object.entries(all).filter(([id]) => refValueIs((recordsFor(entity)[id] || {}).fields?.[ref], doorHit.parent))), url, maxOf(cfg, entity)));
         }
-        return json(entity ? projectList(cfg, entity, recordsFor(entity)) : {});
+        return json(entity ? pageOf(projectList(cfg, entity, recordsFor(entity)), url, maxOf(cfg, entity)) : {});
       }
       if (m && method === 'POST') {
         let fields = {};
@@ -941,6 +1261,8 @@ function makeFetch(cfg, log) {
         // EF-51: through a record's write door the parent reference is PRESET — a client that
         // sends it gets 400 (preset_fields), like the platform; the door fills it in
         const doorRef = doorHit ? (doorSpec.refs || {})[entityByAppId(m[1]) || ''] : null;
+        const badGeo = geoProblem(entityByAppId(m[1]) || '', fields);
+        if (badGeo) return geoRefusal(entityByAppId(m[1]), badGeo, log, json);
         if (doorRef && Object.prototype.hasOwnProperty.call(fields, doorRef)) {
           log.refused = [...(log.refused || []), `${entityByAppId(m[1]) || m[1]}: ${doorRef} (preset)`];
           return json({ type: 'public-grant-validation-error', title: 'Validation error', preset_fields: [doorRef],
@@ -971,6 +1293,9 @@ function makeFetch(cfg, log) {
               detail: `Missing required fields: ${missing.join(', ')}`, status: 400 }, 400);
           }
         }
+        // the grant's checks first (unlisted, missing), then the value itself — as the platform answers
+        const badChoice = choiceProblem(entityByAppId(m[1]) || '', fields);
+        if (badChoice) return choiceRefusal(entityByAppId(m[1]), badChoice, log, json);
         const id = hex24('created:' + log.created.length);
         const violation = consentViolation(entityByAppId(m[1]), fields);
         if (violation) (log.consent ??= []).push(violation);
@@ -1004,6 +1329,10 @@ function makeFetch(cfg, log) {
         if (!rec) return json({ detail: 'not found' }, 404);
         let fields = {};
         try { fields = JSON.parse(init && init.body || '{}').fields || {}; } catch { /* body not JSON */ }
+        const badGeo = geoProblem(entity, fields);
+        const badChoice = choiceProblem(entity, fields);
+        if (badGeo) return geoRefusal(entity, badGeo, log, json);
+        if (badChoice) return choiceRefusal(entity, badChoice, log, json);
         rec.fields = { ...rec.fields, ...fields };
         rec.updated_at = new Date().toISOString().slice(0, 19);
         log.updated.push({ app_id: m[1], id: m[2], fields });
@@ -1020,6 +1349,10 @@ function makeFetch(cfg, log) {
         try { fields = JSON.parse(init && init.body || '{}').fields || {}; } catch { /* body not JSON */ }
         const id = hex24('created:' + log.created.length);
         const entity = entityByAppId(m[1]);
+        const badGeo = geoProblem(entity || '', fields);
+        const badChoice = choiceProblem(entity || '', fields);
+        if (badGeo) return geoRefusal(entity, badGeo, log, json);
+        if (badChoice) return choiceRefusal(entity, badChoice, log, json);
         const rec = { id, fields, created_at: new Date().toISOString().slice(0, 19), updated_at: null };
         if (entity) recordsFor(entity)[id] = rec;
         log.created.push({ app_id: m[1], fields });
@@ -1058,6 +1391,28 @@ function installDom(slug, onJsdomError, internal = false, query = '', hashPath =
   };
   define('window', win);
   define('document', win.document);
+  // A device that has been here before: `.smoke/storage.json` {"<key>": <value>} is laid into the device
+  // memory under the page's own key prefix (`own:<entity>` → the records this device created earlier)
+  try {
+    const seeded = join(SMOKE_DIR, 'storage.json');
+    if (existsSync(seeded)) {
+      for (const [k, v] of Object.entries(JSON.parse(readFileSync(seeded, 'utf8')))) {
+        win.localStorage.setItem(`${win.location.pathname}#${k}`, typeof v === 'string' ? v : JSON.stringify(v));
+      }
+    }
+  } catch { /* no seed */ }
+  // A device that gives its position — GeoField's one-tap way in (jsdom has no geolocation).
+  try {
+    Object.defineProperty(win.navigator, 'geolocation', { configurable: true, value: {
+      getCurrentPosition: (ok) => { ok({ coords: { latitude: 49.94782, longitude: 11.57893, accuracy: 10 } }); },
+    } });
+  } catch { /* keep */ }
+  // A German visitor's browser — a page walked through `PublicPage` takes the browser's language
+  // (initPublicLocale), and jsdom says en-US: numbers and amounts would read the English way.
+  try {
+    Object.defineProperty(win.navigator, 'language', { configurable: true, value: 'de-DE' });
+    Object.defineProperty(win.navigator, 'languages', { configurable: true, value: ['de-DE', 'de'] });
+  } catch { /* keep */ }
   define('navigator', win.navigator);
   define('self', win);
   // Every page gets a fresh window: re-point what an earlier page installed.
@@ -1067,6 +1422,10 @@ function installDom(slug, onJsdomError, internal = false, query = '', hashPath =
     if (d && ('value' in d || d.get)) mirror(k);
   }
   for (const k of ['localStorage', 'sessionStorage', 'location', 'history', 'getComputedStyle', 'requestAnimationFrame', 'cancelAnimationFrame']) mirror(k);
+  // Node ships its own Event/CustomEvent/EventTarget, so the loop above kept them: a page that builds an event
+  // with the global constructor and dispatches it on a DOM node (Radix's Checkbox bubbles a `new Event('click')`)
+  // threw „parameter 1 is not of type 'Event'“ — a harness fault reported as the page's (fleet 0.0.641, 04.12.2026).
+  for (const k of ['Event', 'CustomEvent', 'EventTarget', 'MessageEvent']) if (win[k]) mirror(k);
   // EventTarget members live on the prototype, not on the instance — Sentry
   // and friends call `globalThis.addEventListener('pagehide', …)` directly.
   for (const k of ['addEventListener', 'removeEventListener', 'dispatchEvent']) {
@@ -1106,14 +1465,27 @@ async function bundlePage(page) {
   mkdirSync(join(ROOT, SMOKE_DIR), { recursive: true });
   const entry = join(ROOT, SMOKE_DIR, `entry-${page.slug}.tsx`);
   const outfile = join(ROOT, SMOKE_DIR, `bundle-${page.slug}.mjs`);
-  writeFileSync(entry, [
+  // A DESIGNED public page is walked through the route a visitor opens — `PublicPage` (title, the
+  // door gate, the registry), never mounted bare: the gate unmounted the page on every step's
+  // `?step=` (0.0.565–0.0.628, live 03.12.2026) and every walk that mounted the page bare stayed green.
+  const throughRoute = !page.internal && /(^|\/)designed\//.test(String(page.component || page.file || ''))
+    && existsSync(join(ROOT, 'src/pages/public/PublicPage.tsx'));
+  writeFileSync(entry, (throughRoute ? [
+    "import React from 'react';",
+    "import { createRoot } from 'react-dom/client';",
+    "import { HashRouter, Routes, Route } from 'react-router-dom';",
+    "import PublicPage from '../src/pages/public/PublicPage';",
+    'const Page = () => React.createElement(Routes, null, React.createElement(Route, { path: "/public/:slug", element: React.createElement(PublicPage) }));',
+    'export { React, createRoot, HashRouter, Page };',
+    '',
+  ] : [
     "import React from 'react';",
     "import { createRoot } from 'react-dom/client';",
     "import { HashRouter } from 'react-router-dom';",
     `import Page from '../${page.file.replace(/\.tsx$/, '')}';`,
     'export { React, createRoot, HashRouter, Page };',
     '',
-  ].join('\n'));
+  ]).join('\n'));
   const result = await esbuild.build({
     entryPoints: [entry],
     outfile,
@@ -1216,7 +1588,7 @@ const CONTROL_SELECTOR = [
   '[data-field]', 'input:not([type="hidden"])', 'textarea', 'select',
   '[role="radio"]', '[role="option"]', '[role="checkbox"]', '[role="switch"]', '[role="combobox"]',
   'button[aria-pressed]', '[data-key]', '[data-journey-range]',
-  '[data-journey-summary]', '[data-journey-success]', '[data-journey-file]',
+  '[data-journey-summary]', '[data-journey-success]', '[data-journey-file]', '[data-journey-geo]',
 ].join(', ');
 
 function hasControls(region) {
@@ -1256,8 +1628,31 @@ function noteAsked(el) {
   if (name) askedKeys.add(String(name).replace(/^[^-]*-/, '').toLowerCase()), askedKeys.add(String(name).toLowerCase());
 }
 
+/** A standalone yes/no the visitor must tick: a consent by its words, or a bool the structure requires. */
+function requiredBool(el, lbl) {
+  const words = `${el.id || ''} ${el.getAttribute('name') || ''} ${el.getAttribute('aria-label') || ''} ${lbl ? text(lbl) : ''}`;
+  if (CONSENT_RE.test(words)) return true;
+  const key = String(el.id || el.getAttribute('name') || '').replace(/^[^-]*-/, '');
+  return Boolean(key) && Object.values(apps).some(a => {
+    const c = ((a && a.controls) || {})[key];
+    return c && c.required && String(c.fulltype || '').startsWith('bool');
+  });
+}
+
+const momentInputs = new WeakMap();   // document → the date-time inputs filled so far, in order
 function fillStep(region, doc) {
   const actions = [];
+  // custom-block spec, step 3: an accepted CUSTOM BLOCK (a seat map) — the walk chooses its first free value the
+  // way a visitor clicks it (the contract's markers say which are free); the page then asks the rest per entry
+  for (const block of region.querySelectorAll('[data-custom-block]')) {
+    if (block.querySelector('[data-block-chosen]')) continue;
+    const free = Array.from(block.querySelectorAll('[data-block-value]')).find(el => !el.hasAttribute('data-block-unavailable') && !el.disabled);
+    if (free) { click(free); actions.push(`block ${block.getAttribute('data-custom-block')} ${free.getAttribute('data-block-value')}`); }
+  }
+  // a date pair drawn as ONE calendar asks for both its fields
+  for (const el of Array.from(region.querySelectorAll('[data-range-keys]'))) {
+    for (const k of String(el.getAttribute('data-range-keys') || '').split(/\s+/).filter(Boolean)) askedKeys.add(k.toLowerCase());
+  }
   // Cards / pills (EntitySelectStep, ChoiceGroup): pick the first one when nothing is picked.
   for (const group of region.querySelectorAll('[role="radiogroup"], [role="group"]')) {
     const options = Array.from(group.querySelectorAll('[role="radio"], [role="checkbox"]')).filter(visible);
@@ -1269,14 +1664,18 @@ function fillStep(region, doc) {
   // A single checkbox or switch (shadcn: `button role="checkbox"`, outside any
   // group) IS the control for a bool field — the walk notes it and leaves its
   // default alone (gold-18, 03.11.2026: every unticked bool of the Schreibliste
-  // counted as „no step asked for it“).
+  // counted as „no step asked for it“). A REQUIRED one — a consent, „AGB gelesen“ — is ticked: a
+  // visitor cannot send without it (catalogue row 20: the walk left the consent empty and read its own
+  // untouched box as „the form cannot be sent“).
   for (const el of region.querySelectorAll('[role="checkbox"], [role="switch"]')) {
     if (!visible(el) || el.closest('[role="radiogroup"], [role="group"]')) continue;
     noteAsked(el);
     const lbl = el.id && region.querySelector(`label[for="${el.id}"]`);
     if (lbl) actions.push(`bool ${text(lbl).slice(0, 30)}`);
+    const checked = el.getAttribute('aria-checked') === 'true' || el.checked === true;
+    if (!checked && requiredBool(el, lbl)) { click(el); actions.push('tick required'); }
   }
-  const cards = Array.from(region.querySelectorAll('button[aria-pressed]')).filter(v => visible(v) && !v.hasAttribute('data-day'));
+  const cards = Array.from(region.querySelectorAll('button[aria-pressed]')).filter(v => visible(v) && !v.hasAttribute('data-day') && !v.closest('[data-custom-block]'));
   if (cards.length > 0 && !cards.some(c => c.getAttribute('aria-pressed') === 'true')) {
     click(cards[0]); actions.push(`card ${text(cards[0]).slice(0, 30)}`);
   }
@@ -1287,9 +1686,15 @@ function fillStep(region, doc) {
     if (pressed.length >= 2 || days.length < 2) continue;
     const todayIso = isoDate(0);
     const future = days.filter(b => b.getAttribute('data-day') > todayIso);
-    const pick = future.length >= 2 ? future : days;
+    const pool = future.length >= 2 ? future : days;
+    // arrive on a free night (a taken night refuses the click, `data-blocked`), leave the next day —
+    // a taken day may be a departure (checkout-only)
+    const fromIdx = pool.findIndex((b, i) => !b.hasAttribute('data-blocked') && i + 1 < pool.length);
+    const pick = fromIdx >= 0 ? [pool[fromIdx], pool[fromIdx + 1]] : pool;
     click(pick[0]); actions.push(`range from ${pick[0].getAttribute('data-day')}`);
-    if (pick[1]) { click(pick[1]); actions.push(`range to ${pick[1].getAttribute('data-day')}`); }
+    // the departure in a task of its own: React renders the arrival in a microtask, and a second click
+    // in the same task would see no arrival yet (a person never clicks twice in one task); `settle` waits
+    if (pick[1]) { const to = pick[1]; setTimeout(() => click(to), 0); actions.push(`range to ${to.getAttribute('data-day')}`); }
   }
   // Combobox pickers: open, take the first option.
   for (const box of region.querySelectorAll('input[role="combobox"]')) {
@@ -1306,6 +1711,12 @@ function fillStep(region, doc) {
     Object.defineProperty(el, 'files', { value: [file], configurable: true });
     el.dispatchEvent(new win.Event('change', { bubbles: true }));
     actions.push('file smoke.pdf');
+  }
+  // A geo field (GeoField): take the device's position once.
+  for (const el of region.querySelectorAll('[data-journey-geo]')) {
+    if (el.disabled || !visible(el)) continue;
+    noteAsked(el.closest('[data-key]'));
+    click(el); actions.push('geo position');
   }
   // Plain controls.
   for (const el of region.querySelectorAll('input:not([type="hidden"]), textarea, select')) {
@@ -1329,7 +1740,16 @@ function fillStep(region, doc) {
         break;
       }
       case 'date': value = isoDate(7); break;
-      case 'datetime-local': value = `${isoDate(7)}T10:30`; break;
+      case 'datetime-local': {
+        // each further date-time input of a page two hours later: a period by the hour (begin, end) is filled
+        // as one whose end lies after its begin, also when the two sit on different steps
+        const seen = momentInputs.get(doc) || [];
+        const key = el.id || el.getAttribute('name') || `#${seen.length}`;
+        if (!seen.includes(key)) seen.push(key);
+        momentInputs.set(doc, seen);
+        value = `${isoDate(7)}T${String(10 + 2 * Math.min(seen.indexOf(key), 6)).padStart(2, '0')}:30`;
+        break;
+      }
       case 'time': value = '10:30'; break;
       case 'select': {
         const opt = Array.from(el.options).find(o => o.value !== '' && !o.disabled);
@@ -1626,11 +2046,121 @@ async function doorWalk(page, cfg, log, pageReport, bundle, linkQuery, fetchImpl
   }
 }
 
+// R30/R31 (public-page-design, shape `entry`): a designed entry page keeps what this device sent
+// across a reload — the sent state with the code and „another“, never an open form that invites
+// a second entry unnoticed — and opens again once the page shows ANOTHER record (the active
+// question moved on). Opened like a reload: a fresh window with the first window's storage.
+function storageOf(dom) {
+  const out = {};
+  try {
+    const ls = dom.window.localStorage;
+    for (let i = 0; i < ls.length; i++) { const k = ls.key(i); if (k !== null) out[k] = ls.getItem(k); }
+  } catch { /* no storage */ }
+  return out;
+}
+
+async function entryReloadWalk(page, log, pageReport, bundle, linkQuery, fetchImpl, fail, storage) {
+  const pg = ((planData && planData.public_pages) || []).find(p => p && p.slug === page.slug);
+  const entry = pg && pg.entry && /(^|\/)designed\//.test(String(page.component || '')) ? pg.entry : null;
+  if (!entry) return true;
+  const open = async () => {
+    const dom = installDom(page.slug, () => {}, false, linkQuery);
+    const doc = dom.window.document;
+    for (const [k, v] of Object.entries(storage)) { try { dom.window.localStorage.setItem(k, v); } catch { /* none */ } }
+    dom.window.fetch = fetchImpl;
+    Object.defineProperty(globalThis, 'fetch', { value: fetchImpl, configurable: true, writable: true });
+    const mod = await import(pathToFileURL(bundle.outfile).href + `?t=${Date.now()}`);
+    const { React, createRoot, HashRouter, Page } = mod;
+    const root = createRoot(doc.getElementById('root'));
+    root.render(React.createElement(HashRouter, null, React.createElement(Page, null)));
+    await settle(doc, fetchImpl);
+    for (let i = 0; i < 5 && doc.querySelector('[data-public-loading]'); i++) await settle(doc, fetchImpl, 2000);
+    return { dom, doc, close() { try { root.unmount(); } catch { /* gone */ } try { dom.window.close(); } catch { /* fine */ } } };
+  };
+  const openForm = (doc) => Array.from(doc.querySelectorAll('form button[type="submit"], [data-journey-confirm], [data-journey-next]')).filter(visible)
+    .filter(b => !b.disabled && b.getAttribute('aria-disabled') !== 'true');
+  {
+    const w = await open();
+    try {
+      const done = w.doc.querySelector('[data-journey-success]');
+      const again = w.doc.querySelector('[data-journey-again]');
+      const form = openForm(w.doc);
+      const code = w.doc.querySelector('[data-entry-code]');
+      pageReport.steps.push({ step: 'reload', kept: Boolean(done && again && !form.length), code: code ? text(code) : null,
+        text: text(w.doc.body).slice(0, 200) });
+      if (!done || !again || form.length) {
+        fail(`a reload forgets what this device sent — the form is open again and invites a second entry unnoticed; keep the sent state (thanks, the code, „another“) per page and linked record (EF-61)`);
+        pageReport.result = 'reload-forgets';
+        return false;
+      }
+    } finally { w.close(); }
+  }
+  // a shown record that IS the linked one (`self`, corpus G1/G5) cannot move — another record is another link
+  if (entry.subject && entry.shownRef && !entry.subject.self) {
+    const last = log.created[log.created.length - 1];
+    const sid = last && idOf(last.fields && last.fields[entry.shownRef]);
+    const recs = recordsFor(entry.subject.entity);
+    if (sid && recs[sid]) {
+      const order = Object.entries(recs);
+      const nid = hex24(`moved:${sid}`);
+      delete recs[sid];
+      recs[nid] = { ...order.find(([k]) => k === sid)[1], id: nid };
+      const w = await open();
+      try {
+        const form = openForm(w.doc);
+        const done = w.doc.querySelector('[data-journey-success]');
+        pageReport.steps.push({ step: 'subject-moved', open: Boolean(form.length && !done), text: text(w.doc.body).slice(0, 200) });
+        if (!form.length || done) {
+          fail(`the page shows another ${entry.subject.entity} record now, yet it still shows the sent state of the previous one — the visitor cannot answer the new one; remember the sent state WITH the record it answered`);
+          pageReport.result = 'subject-stuck';
+          return false;
+        }
+      } finally {
+        w.close();
+        for (const k of Object.keys(recs)) delete recs[k];
+        for (const [k, v] of order) recs[k] = v;
+      }
+    }
+  }
+  return true;
+}
+
+// A message whose input the step does not show (designed steps, 30.11.2026): the error summary
+// links every open error to its input (`#<field id>`, the form's own ids — a range pair links to
+// its picker). A link that lands on nothing visible is a step asking for what it does not show —
+// the visitor reads the message and finds no place to answer it.
+function hiddenAsks(doc) {
+  return Array.from(doc.querySelectorAll('[data-journey-error-summary] a[href^="#"]')).filter(visible).filter(a => {
+    const id = decodeURIComponent(a.getAttribute('href').slice(1));
+    const el = id && doc.getElementById(id);
+    return !el || !visible(el);
+  }).map(a => text(a)).filter(Boolean);
+}
+
 async function smokePage(page) {
   const file = page.file;
   const pageReport = { slug: page.slug, file, internal: Boolean(page.internal), steps: [], result: 'unknown', errors: [], warnings: [], requests: [] };
   askedKeys = new Set();
   const fail = (msg) => { pageReport.errors.push(msg); errors.push(`${file}: render-smoke '${page.slug}': ${msg}`); };
+  // K1: a DISPLAY LIST block (`[data-display="<entity>"]`) shows what its door served, in the block's order —
+  // a block that read records and shows none reads as „nothing here“ (false when it failed)
+  let displayFailed = false;
+  const noteDisplays = (doc) => {
+    const blocks = [...doc.querySelectorAll('[data-display]')];
+    if (!blocks.length) return true;
+    pageReport.displays = blocks.map(b => {
+      const ent = b.getAttribute('data-display');
+      return { entity: ent, served: ent && apps[ent] ? Object.keys(recordsFor(ent)).length : 0,
+        shown: [...b.querySelectorAll('[data-display-row]')].map(r => text(r.querySelector('p') || r)) };
+    });
+    const dead = pageReport.displays.find(d => d.served && !d.shown.length && !doc.querySelector(`[data-display="${d.entity}"] [data-display-state="loading"]`));
+    if (dead && !displayFailed) {
+      displayFailed = true;
+      fail(`the display list of '${dead.entity}' shows none of the ${dead.served} records its door served — a list beside the main part must show them`);
+      pageReport.result = 'display-empty';
+    }
+    return !dead;
+  };
   const warn = (msg) => { pageReport.warnings.push(msg); warnings.push(`${file}: render-smoke '${page.slug}': ${msg}`); };
 
   if (!existsSync(join(ROOT, file))) {
@@ -1666,7 +2196,9 @@ async function smokePage(page) {
   // or act() warning is dev noise. Only error signatures count.
   const looksLikeError = (line) => /(TypeError|ReferenceError|RangeError|SyntaxError|Uncaught|Minified React error|Objects are not valid as a React child|The above error occurred|error boundary|Maximum update depth|Rendered (more|fewer) hooks)/i.test(line);
   console.error = (...args) => {
-    const line = args.map(a => (a && a.stack) || (typeof a === 'string' ? a : (() => { try { return JSON.stringify(a); } catch { return String(a); } })())).join(' ');
+    // React 19 logs a caught error as console.error('%o\n\n%s\n\n%s\n', error, …): the bare format string made the
+    // finding „logs a runtime error: %o  %s“ — unreadable (fleet 0.0.641, 04.12.2026). Substitute like the console does.
+    const line = formatConsole(...args.map(a => (a && a.stack) || a));
     const short = line.split('\n').slice(0, 3).join(' ').slice(0, 500);
     if (looksLikeError(line)) runtimeErrors.push(short); else consoleNoise.push(short);
   };
@@ -1743,7 +2275,9 @@ async function smokePage(page) {
 
     // EF-43: every synthetic record of a submission entity carries the same name — a page that
     // shows that name shows it once per record (one row per submission), never once for all.
-    if (!page.internal) {
+    // A DESIGNED page (public-page-design) groups in its generated hook (`useOptionVote`, proven
+    // there) and may show a name wherever its design puts it — next to every option it said yes to.
+    if (!page.internal && !/(^|\/)designed\//.test(String(page.component || ''))) {
       const shown = text(doc.body);
       for (const [entity, values] of Object.entries(twinNames)) {
         if (providedRecords[entity] && Object.keys(providedRecords[entity]).length) continue;   // real records: no twins
@@ -1768,6 +2302,7 @@ async function smokePage(page) {
       }
     }
 
+    const designedPage = /(^|\/)designed\//.test(String(page.component || ''));
     const isWizard = Boolean(doc.querySelector('[aria-current="step"], [data-journey-next], [data-journey-summary]'));
     if (!isWizard) {
       // A landing page or a one-screen form: rendered without a crash, with
@@ -1777,10 +2312,11 @@ async function smokePage(page) {
       // The Soll holds here too: a one-screen page must show a control for every
       // field the plan orders (scaffold, 03.11.2026: the check ran only in the
       // wizard branch, so a planned one-screen page was „green“ by rendering).
-      const planned = plannedFields(page);
+      const planned = plannedFields(page, doc);
       if (planned.length) {
         const lowered = body.toLowerCase();
-        const asked = key => Boolean(doc.querySelector(`[name="${key}"], [data-key="${key}"], [id="${key}"], [id$="-${key}"]`)) || askedKeys.has(key.toLowerCase());
+        // a date pair drawn as ONE calendar names both its fields (`data-range-keys`, designed booking pages)
+        const asked = key => Boolean(doc.querySelector(`[name="${key}"], [data-key="${key}"], [id="${key}"], [id$="-${key}"], [data-range-keys~="${key}"]`)) || askedKeys.has(key.toLowerCase());
         const never = planned.filter(({ entity, key }) => !asked(key) && !lowered.includes(String(labelOfField(entity, key)).toLowerCase()));
         pageReport.soll = { planned: planned.length, missing: never.map(f => `${f.entity}.${f.key}`) };
         if (never.length) {
@@ -1801,13 +2337,31 @@ async function smokePage(page) {
         if (sendBtn) {
           const filled = fillStep(doc.body, doc);
           await settle(doc, fetchImpl);
+          // gap b / F5: a choice can reveal a field, a filled field the next one (a chain) — fill until nothing
+          // new appears (fillStep skips filled ones)
+          for (let pass = 0; pass < 4; pass++) {
+            const more = fillStep(doc.body, doc);
+            await settle(doc, fetchImpl);
+            if (!more.length) break;
+            filled.push(...more);
+          }
+          // gap c: what the page shows as expected before the send (a designed entry page's preview)
+          { const pv = doc.querySelector('[data-entry-preview]'); if (pv) pageReport.preview = text(pv);
+            const ov = doc.querySelector('[data-entry-overview]'); if (ov) pageReport.overview = text(ov);
+            noteDisplays(doc);
+            // S2-3: what the page counts before the send — places left, units taken, what the editor refused
+            const pl = doc.querySelector('[data-entry-places]'); if (pl) pageReport.places = text(pl);
+            const tu = doc.querySelector('[data-entry-taken-units]'); if (tu) pageReport.takenUnits = Number(tu.getAttribute('data-entry-taken-units'));
+            const ce = doc.querySelector('[data-entry-child-error]'); if (ce) pageReport.childError = text(ce);
+            // a choice's own word (still loading · choose the other first · nothing belongs to it)
+            const pn = [...doc.querySelectorAll('[data-entry-pick-note]')]; if (pn.length) pageReport.pickNotes = Object.fromEntries(pn.map(n => [n.getAttribute('data-entry-pick-note'), text(n)])); }
           // EF-32 negative probe: the e-mail typed, the consent NOT ticked — nothing personal may arrive
           const consentEntities = (pgPlan.creates || []).map(c => c.entity).filter(e => consentPair(e));
           if (consentEntities.length) {
             const boxes = Array.from(doc.querySelectorAll('input[type="checkbox"], [role="checkbox"]')).filter(el => {
               const id = el.getAttribute('id');
               const label = (id && doc.querySelector(`label[for="${id}"]`)) || el.closest('label') || el.parentElement;
-              return CONSENT_RE.test(`${el.getAttribute('name') || ''} ${el.getAttribute('aria-label') || ''} ${text(label)}`);
+              return CONSENT_RE.test(`${id || ''} ${el.getAttribute('name') || ''} ${el.getAttribute('aria-label') || ''} ${text(label)}`);
             });
             for (const b of boxes) {
               const checked = b.getAttribute('aria-checked') === 'true' || b.checked === true;
@@ -1825,7 +2379,8 @@ async function smokePage(page) {
                 return pageReport;
               }
               if (log.created.length > beforeNeg) {
-                pageReport.result = 'success';     // sent without the e-mail — the positive send is proven too
+                pageReport.result = 'success'; if (!noteDisplays(doc)) pageReport.result = 'display-empty';     // sent without the e-mail — the positive send is proven too
+                if (!await entryReloadWalk(page, log, pageReport, bundle, linkQuery, fetchImpl, fail, storageOf(dom))) return pageReport;
                 await editOwnWalk(page, cfg, log, pageReport, bundle, linkQuery, fetchImpl, fail);
                 await doorWalk(page, cfg, log, pageReport, bundle, linkQuery, fetchImpl, fail);
                 return pageReport;
@@ -1844,7 +2399,7 @@ async function smokePage(page) {
             return pageReport;
           }
           if (log.created.length > before) {
-            pageReport.result = 'success';
+            pageReport.result = 'success'; if (!noteDisplays(doc)) pageReport.result = 'display-empty';
             pageReport.steps.push({ step: 'success', text: text(doc.querySelector('[data-journey-success]') || doc.body).slice(0, 300) });
             // R29 (EF-61, Denys on Kontrollbau 13: „wieso kann ich direkt nochmal abstimmen? So
             // kann ich 5-mal nacheinander abstimmen und es nicht mal merken.“): after a successful
@@ -1857,6 +2412,7 @@ async function smokePage(page) {
               pageReport.result = 'form-still-open';
               return pageReport;
             }
+            if (!await entryReloadWalk(page, log, pageReport, bundle, linkQuery, fetchImpl, fail, storageOf(dom))) return pageReport;
             await editOwnWalk(page, cfg, log, pageReport, bundle, linkQuery, fetchImpl, fail);
             await doorWalk(page, cfg, log, pageReport, bundle, linkQuery, fetchImpl, fail);
             return pageReport;
@@ -1867,11 +2423,30 @@ async function smokePage(page) {
           return pageReport;
         }
       }
+      // stage 4: a designed LIST page shows what its door served — a page that reads records and shows
+      // none of them (a wrong field, a filter the code applies by itself) reads as „nothing here“
+      if (designedPage && !noteDisplays(doc)) return pageReport;
+      const listPlan = !page.internal && planData ? (planData.public_pages || []).find(p => p && p.slug === page.slug) : null;
+      if (designedPage && listPlan && !(listPlan.creates || []).length && (listPlan.lists || []).length === 1) {
+        const ent = listPlan.lists[0].entity;
+        const served = ent && apps[ent] ? Object.keys(recordsFor(ent)).length : 0;
+        const shownRows = doc.querySelectorAll('[data-list-record]').length;
+        pageReport.steps.push({ step: 'list', served, shown: shownRows });
+        if (served && !shownRows) {
+          fail(`the list shows none of the ${served} '${ent}' records its door served — a page that only shows must show them`);
+          pageReport.result = 'list-empty';
+          return pageReport;
+        }
+      }
       pageReport.result = pageReport.errors.length ? 'empty' : 'rendered';
       pageReport.steps.push({ step: 0, label: 'page', text: body.slice(0, 300) });
       return pageReport;
     }
 
+    const failHidden = (n, what) => {
+      fail(`step ${n} asks for »${what}« and shows no input for it` + (designedPage ? '' : ' — or the page draws that control without the form\'s id (form.fieldId(key))'));
+      pageReport.result = 'step-asks-hidden';
+    };
     let lastStep = -1;
     let stuckRounds = 0;
     // The boundary replaces the whole tree, so the step indicator is gone
@@ -1884,8 +2459,19 @@ async function smokePage(page) {
         return pageReport;
       }
       if (doc.querySelector('[data-journey-success]')) {
-        pageReport.result = 'success';
+        pageReport.result = 'success'; if (!noteDisplays(doc)) pageReport.result = 'display-empty';
         pageReport.steps.push({ step: 'success', text: text(doc.querySelector('[data-journey-success]')).slice(0, 300) });
+        if (designedPage && !page.internal) {
+          // a designed entry page in steps: the same closing checks as its one-card form (R29, R30/R31)
+          const stillOpen = Array.from(doc.querySelectorAll('form button[type="submit"], [data-journey-confirm], [data-journey-next]'))
+            .filter(visible).filter(b => !b.disabled && b.getAttribute('aria-disabled') !== 'true');
+          if (stillOpen.length) {
+            fail(`after a successful send the form is still open — „${text(stillOpen[0]).slice(0, 40)}“ can be pressed again at once (EF-61)`);
+            pageReport.result = 'form-still-open';
+            return pageReport;
+          }
+          if (!await entryReloadWalk(page, log, pageReport, bundle, linkQuery, fetchImpl, fail, storageOf(dom))) return pageReport;
+        }
         await editOwnWalk(page, cfg, log, pageReport, bundle, linkQuery, fetchImpl, fail);
         await doorWalk(page, cfg, log, pageReport, bundle, linkQuery, fetchImpl, fail);
         return pageReport;
@@ -1896,7 +2482,7 @@ async function smokePage(page) {
         pageReport.steps.push({ step: 'summary', text: text(summary).slice(0, 400) });
         if (!confirm) { fail('summary without a confirm button'); pageReport.result = 'summary-no-confirm'; return pageReport; }
         {
-          const planned = plannedFields(page);
+          const planned = plannedFields(page, doc);
           const summaryText = text(summary).toLowerCase();
           const never = planned.filter(({ entity, key }) => !askedKeys.has(key.toLowerCase()) && !summaryText.includes(String(labelOfField(entity, key)).toLowerCase()));
           if (planData) pageReport.soll = { planned: planned.length, missing: never.map(f => `${f.entity}.${f.key}`) };
@@ -1950,6 +2536,22 @@ async function smokePage(page) {
       }
       const actions = reading ? ['read'] : fillStep(region, doc);
       await settle(doc, fetchImpl, 2500);
+      // gap b: a choice can reveal a field (the company once „Gewerbe“ is chosen) — fill what appeared
+      for (let pass = 0; pass < 4 && !reading && currentStep(doc) === step; pass++) {
+        const more = fillStep(region, doc);
+        await settle(doc, fetchImpl, 1500);
+        if (!more.length) break;
+        actions.push(...more);
+      }
+      { const pv = doc.querySelector('[data-entry-preview]'); if (pv) pageReport.preview = text(pv);
+            const ov = doc.querySelector('[data-entry-overview]'); if (ov) pageReport.overview = text(ov);
+            noteDisplays(doc);
+            // S2-3: what the page counts before the send — places left, units taken, what the editor refused
+            const pl = doc.querySelector('[data-entry-places]'); if (pl) pageReport.places = text(pl);
+            const tu = doc.querySelector('[data-entry-taken-units]'); if (tu) pageReport.takenUnits = Number(tu.getAttribute('data-entry-taken-units'));
+            const ce = doc.querySelector('[data-entry-child-error]'); if (ce) pageReport.childError = text(ce);
+            // a choice's own word (still loading · choose the other first · nothing belongs to it)
+            const pn = [...doc.querySelectorAll('[data-entry-pick-note]')]; if (pn.length) pageReport.pickNotes = Object.fromEntries(pn.map(n => [n.getAttribute('data-entry-pick-note'), text(n)])); }
       // A combobox opened above: take its first option now that it rendered.
       const option = Array.from(doc.querySelectorAll('[role="option"]')).find(visible);
       if (option) { click(option); actions.push(`option ${text(option).slice(0, 30)}`); await settle(doc, fetchImpl, 1500); }
@@ -1963,6 +2565,26 @@ async function smokePage(page) {
       }
 
       const next = Array.from(doc.querySelectorAll('[data-journey-next]')).find(visible);
+      // the last step of a form in steps sends itself (no review): press its send button once
+      const sendHere = next ? null : Array.from(region.querySelectorAll('[data-journey-confirm], form button[type="submit"]'))
+        .filter(visible).find(b => !b.closest('[data-journey-summary]') && !b.disabled);
+      if (sendHere) {
+        enteringStep = 'success';
+        click(sendHere);
+        await settle(doc, fetchImpl, CONFIRM_MS);
+        if (crashed() || doc.querySelector('[data-journey-success]')) continue;
+        const hidden = hiddenAsks(doc);
+        if (hidden.length) { failHidden(currentStep(doc), hidden[0]); return pageReport; }
+        if (currentStep(doc) !== step && stuckRounds < 2) {
+          // the send went back to the step that is not complete — walk it again, once
+          stuckRounds++; lastStep = step; enteringStep = currentStep(doc);
+          continue;
+        }
+        const problems = alertsIn(doc);
+        fail(`the last step cannot be sent with example input — no record was created${problems.length ? `: ${problems.join(' / ').slice(0, 300)}` : ' and no message appears'}`);
+        pageReport.result = 'send-failed';
+        return pageReport;
+      }
       if (!next) {
         warn(`step ${step} "${label}" has no StepNav "Weiter" and no pick that moves on — the smoke cannot walk further`);
         pageReport.result = 'no-next';
@@ -1996,9 +2618,14 @@ async function smokePage(page) {
         continue;
       }
       // Blocked with a reason: the page told the visitor what is missing — fill once more, then stop.
+      // A message whose input this step does not show can never be answered here: red at once.
+      {
+        const hidden = hiddenAsks(doc);
+        if (hidden.length) { failHidden(step, hidden[0]); return pageReport; }
+      }
       stuckRounds++;
       if (stuckRounds >= 2 || lastStep === step) {
-        if (plannedFields(page).length) {
+        if (plannedFields(page, doc).length) {
           // the plan says which input belongs here — a block is a failure, not a note
           fail(`step ${step} "${label}" blocks the example input although the plan orders this page's fields: ${problems.join(' / ').slice(0, 200)}`);
           pageReport.result = 'blocked';
@@ -2039,8 +2666,23 @@ async function smokePage(page) {
 }
 
 // ── 7b. A view for one record, opened the way the overview opens it ───────────
+// The RECORD a value names. A reference travels as `…/grants/<grant>/apps/<app id>/records/<record id>`
+// (public) or `…/rest/apps/<app id>/records/<record id>` (internal): the app id is 24 hex too and
+// comes FIRST, a record's door is named after its parent (`smoke-write-<parent id>`) — so the record
+// id is the one after `/records/`, else the LAST id in the value, never the first (26.11.2026:
+// reading the first made every „child of the linked record“ unresolvable; a feedback that names the
+// interaction of the opened event was held back twice as „writes for another record“).
 const HEX = /([0-9a-f]{24})/;
-function idOf(v) { const m = HEX.exec(typeof v === 'string' ? v : JSON.stringify(v ?? '')); return m ? m[1] : null; }
+function idOf(v) {
+  const s = typeof v === 'string' ? v : JSON.stringify(v ?? '');
+  const rec = /\/records\/([0-9a-f]{24})(?![0-9a-f])/.exec(s);
+  if (rec) return rec[1];
+  const all = s.match(/[0-9a-f]{24}/g);
+  return all ? all[all.length - 1] : null;
+}
+function idsOf(fields) {
+  return Object.values(fields || {}).flatMap(v => (Array.isArray(v) ? v : [v])).map(idOf).filter(Boolean);
+}
 function entityOfId(id) {
   for (const ent of Object.keys(apps)) if (recordsFor(ent)[id]) return ent;
   return null;
@@ -2064,6 +2706,18 @@ async function smokeView(view) {
   const recId = ent ? Object.keys(recordsFor(ent))[0] : null;
   const query = oneRecord && recId ? `?record=${recId}` : '';
   vReport.opened_with = query;
+  // A composing view puts its text together ONCE, while the stored text is empty (ViewTextEditor) —
+  // so the record is served the way the overview opens it the first time: with that field empty.
+  // Every synthetic text field carries a value („<Label> 1“); served like that, a correctly built
+  // view never composes and never saves, and the walk read „composes nothing“ (30.11.2026, build
+  // 6b0d295d…: the false alarm cost the whole of Phase 2). Restored after the walk.
+  const emptied = [];
+  if (recId) {
+    for (const [cEnt, cField] of composeRefs) {
+      const rec = cEnt === ent ? recordsFor(cEnt)[recId] : null;
+      if (rec && rec.fields && cField in rec.fields) { emptied.push([rec, cField, rec.fields[cField]]); rec.fields[cField] = ''; }
+    }
+  }
   const cfg = { version: 1, public_api_base: PUBLIC_API_BASE, unpublished_count: 0,
     pages: Object.fromEntries(pages.map(p => [p.slug, applyPolicy(pageConfig(p), providedPolicy[p.slug])])) };
   const log = { requests: [], created: [], updated: [], deleted: [], mutations: [], doorRequests: [], unexpected: [] };
@@ -2105,6 +2759,8 @@ async function smokeView(view) {
       }
       vReport.steps.push({ step: 'qr', links, expected });
       if (!links.length) fail(`shows no join link for ${query} — the QR is built with <PublicPageQr …> from the planned page`);
+      // a view the plan binds to a page for everybody (no link parameter) shows that page's bare link
+      else if (links.some(l => planPages.some(p => p && p.slug && !(p.link_param && p.link_param.entity) && l.endsWith(`/public/${p.slug}`)))) { /* bound, fine */ }
       else if (expected && !links.some(l => linkPages.some(p => l.includes(`/public/${p.slug}?${p.link_param.name}=${expected}`)))) {
         fail(`the join link goes elsewhere: ${links[0].slice(0, 160)} — expected a planned page with ?<param>=${expected} (the parent of the record this view was opened for)`);
       }
@@ -2130,6 +2786,7 @@ async function smokeView(view) {
   } finally {
     vReport.requests = log.requests.filter(r => !/sentry/.test(r)).slice(0, 20);
     vReport.updated = log.updated;
+    for (const [rec, k, v] of emptied) rec.fields[k] = v;
     try { if (root) root.unmount(); } catch { /* gone */ }
     try { dom.window.close(); } catch { /* fine */ }
   }
@@ -2142,7 +2799,13 @@ for (const page of pages) {
   const r = await smokePage(page);
   // EF-33: a field the grant does not list was sent (the mock refused it like the platform)
   for (const refused of r.refused || []) {
-    const msg = /: missing /.test(refused)
+    const msg = /\(not an option\)$/.test(refused)
+      ? `sends a choice the platform refuses — ${refused} (400 illegal_field_value): a choice is one of the field's option keys — bind it with <Bound> (ChoiceGroup, ChoiceChecks), never a free text or a label`
+      : /\(not a (yes\/no|number|date)/.test(refused)
+      ? `sends a value the platform refuses — ${refused} (400 illegal_field_value): a yes/no is true/false, a number a number, a date YYYY-MM-DD, a date with time YYYY-MM-DDTHH:MM — never their text`
+      : /\(geo without info\)$/.test(refused)
+      ? `sends a place the platform refuses — ${refused} (400 illegal_field_value): bind the field with <Bound>/<GeoField {...form.geo(key)} />, never build { lat, long } by hand`
+      : /: missing /.test(refused)
       ? `sends without a field the grant requires — ${refused} (the platform answers 400 missing_fields): every required field comes from the form, values, link or a preset`
       : `sends a field the grant does not list — ${refused} (the platform answers 400): declare it in the create endpoint's fields or stop writing it`;
     if (!r.errors.includes(msg)) { r.errors.push(msg); errors.push(`${page.file}: render-smoke '${page.slug}': ${msg}`); }
@@ -2161,18 +2824,24 @@ for (const page of pages) {
   const linked = /=([0-9a-f]{24})/.exec(r.opened_with || '');
   if (linked && r.result === 'success' && (r.created || []).length) {
     const lid = linked[1];
-    const carries = (r.created || []).some(c => {
-      const body = JSON.stringify(c.fields || {});
-      if (body.includes(lid)) return true;
-      for (const v of Object.values(c.fields || {})) {
-        const id = idOf(v);
-        const e = id ? entityOfId(id) : null;
-        if (e && JSON.stringify((recordsFor(e)[id] || {}).fields || {}).includes(lid)) return true;
-      }
-      return false;
-    });
+    const linkEntity = entityOfId(lid);
+    // the linked-entity records a referenced record points at (the event of an interaction)
+    const parentsOf = (id) => {
+      const e = entityOfId(id);
+      return e ? idsOf((recordsFor(e)[id] || {}).fields).filter(p => linkEntity && entityOfId(p) === linkEntity) : [];
+    };
+    // compared by RECORD id — the door's name in a reference (`smoke-write-<parent>`) is no naming
+    const carries = (r.created || []).some(c => idsOf(c.fields).some(id => id === lid || parentsOf(id).includes(lid)));
+    // a child of ANOTHER record of the linked entity (the write door of A takes a child of B — the
+    // platform does not refuse it): the record carries the door's parent and still lands elsewhere
+    const foreign = (r.created || []).flatMap(c => idsOf(c.fields)).find(id => id !== lid && entityOfId(id) !== linkEntity
+      && parentsOf(id).length > 0 && !parentsOf(id).includes(lid));
     if (!carries) {
       const msg = `sent for ${r.opened_with} but no created record names that record or one of its children — the page writes for another record`;
+      r.errors.push(msg);
+      errors.push(`${page.file}: render-smoke '${page.slug}': ${msg}`);
+    } else if (foreign) {
+      const msg = `sent for ${r.opened_with} but a created record names ${entityOfId(foreign)} ${foreign}, which belongs to another ${linkEntity} — take only the linked record's own children`;
       r.errors.push(msg);
       errors.push(`${page.file}: render-smoke '${page.slug}': ${msg}`);
     }
@@ -2207,6 +2876,31 @@ if (!keep) {
       try { rmSync(join(ROOT, SMOKE_DIR, f), { force: true }); } catch { /* fine */ }
     }
   }
+}
+
+if (certainOnly) {
+  // one line per walked page, the LAST line per file wins: a page a repair fixed is clean again
+  const lines = [];
+  let disputedCount = 0;
+  for (const r of report) {
+    const disputed = (r.errors || []).filter(m => !isCertain(m));
+    r.errors = (r.errors || []).filter(m => isCertain(m));
+    r.disputed = disputed;
+    disputedCount += disputed.length;
+    lines.push(JSON.stringify({ file: r.file, slug: r.slug, kind: r.view ? 'view' : r.internal ? 'flow' : 'public_page',
+                                result: r.result, disputed, at: new Date().toISOString() }));
+  }
+  for (let k = errors.length - 1; k >= 0; k--) {
+    const msg = messageOf(errors[k]);
+    if (msg !== null && !isCertain(msg)) errors.splice(k, 1);
+  }
+  try {
+    mkdirSync(join(ROOT, SMOKE_DIR), { recursive: true });
+    appendFileSync(join(ROOT, SMOKE_DIR, 'disputed.jsonl'), lines.map(l => l + '\n').join(''));
+  } catch { /* the verdict stands without the note */ }
+  if (jsonOut) { try { writeFileSync(jsonOut, JSON.stringify(report, null, 2)); } catch { /* optional */ } }
+  // said once, never per message: a repair agent must not chase a finding nobody is sure of
+  if (disputedCount) console.log(`render-smoke: ${disputedCount} disputed finding(s) kept for review in ${SMOKE_DIR}/disputed.jsonl — not a failure`);
 }
 
 for (const w of warnings) console.log(`WARN: ${w}`);

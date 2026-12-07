@@ -1,5 +1,5 @@
 // AUTOMATICALLY GENERATED SERVICE
-import { APP_IDS, LOOKUP_OPTIONS, FIELD_TYPES } from '@/types/app';
+import { APP_IDS, LOOKUP_OPTIONS, FIELD_TYPES, geoForWire } from '@/types/app';
 import { ensureUploadableImage } from '@/lib/ai';
 import { REST_URL, restFetch } from '@/lib/origin';
 import { reportFailedWrite } from '@/lib/sentry';
@@ -362,6 +362,8 @@ export function cleanFieldsForApi(
       if ((ft.startsWith('lookup/')) && val === undefined) { clean[k] = null; continue; }
       // multiplelookup fields: undefined/null → [] (clear multi lookup)
       if ((ft.startsWith('multiplelookup/')) && (val === undefined || val === null)) { clean[k] = []; continue; }
+      // geo: the API refuses a point without `info`
+      if (ft === 'geo') { clean[k] = geoForWire(val); continue; }
       if (typeof val !== 'string' || !val) continue;
       if (ft === 'date/datetimeminute') clean[k] = val.slice(0, 16);
       else if (ft === 'date/date') clean[k] = val.slice(0, 10);

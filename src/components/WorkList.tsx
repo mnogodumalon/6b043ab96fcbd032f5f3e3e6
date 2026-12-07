@@ -5,7 +5,7 @@ import { t } from '@/i18n';
  * WorkList — the aside ACTION list (not a link list).
  *
  * Anatomy it owns, so it cannot degrade between builds:
- *   · every row opens the record's detail (→ <RecordOverlay>) via `onItemClick`
+ *   · every row opens the record's detail (→ `crud.<entity>.openDetail(record)`) via `onItemClick`
  *   · the trailing quick-action performs the workflow's NEXT STEP (advance the
  *     status, confirm, check-out) — wired as role="button" with stopPropagation,
  *     never a nested <button>
@@ -25,7 +25,7 @@ import { t } from '@/i18n';
  *                     <span className="text-muted-foreground"> · {formatDate(r.fields.faellig)}</span></>,
  *       action: { label: '✓ Weiter', onClick: () => advance(r) },   // same shared helper as board + overlay
  *     }))}
- *     onItemClick={id => overlay.replace({ id })}
+ *     onItemClick={id => { const r = faellige.find(x => x.record_id === id); if (r) crud.auftraege.openDetail(r); }}
  *     empty={{ text: 'Alles im Zeitplan — nächster Termin Di 11:00', action: { label: 'Neuer Auftrag', onClick: openCreate } }}
  *   />
  */

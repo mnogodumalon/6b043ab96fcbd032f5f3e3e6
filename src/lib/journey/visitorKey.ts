@@ -19,9 +19,11 @@
  * still stands for anything across devices.
  */
 import { useMemo } from 'react';
+import { DEVICE_CODE_LENGTH } from '@/config/device';
 
 export const VISITOR_KEY_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // no 0/O, 1/I
-export const VISITOR_KEY_LENGTH = 6;
+/** the plan's length (`@/config/device`); a code this device already keeps is never remade */
+export const VISITOR_KEY_LENGTH = DEVICE_CODE_LENGTH;
 
 export interface VisitorKeyOptions {
   alphabet?: string;
@@ -62,6 +64,7 @@ export function visitorKey(opts: VisitorKeyOptions = {}): string {
         return named;
       }
     }
+    // a remembered code stays, whatever its length: the entries it already signed carry it
     const have = window.localStorage.getItem(shared);
     if (have) return have;
     const fresh = makeKey(alphabet, length);
@@ -86,6 +89,16 @@ export function rememberOwnRecord(entity: string, recordId: string): void {
   } catch {
     /* ignore */
   }
+}
+
+/** The newest record this device created for `entity` that `records` (what the page reads) still shows —
+ *  null for a first-time visitor or when every own record is gone. The value of a `picked:own_earlier`
+ *  reference a designed page sets itself. */
+export function latestOwnRecord(entity: string, records: ReadonlyArray<{ id: string }>): string | null {
+  const shown = new Set(records.map(r => r.id));
+  const ids = ownRecordIds(entity);
+  for (let i = ids.length - 1; i >= 0; i -= 1) if (shown.has(ids[i])) return ids[i];
+  return null;
 }
 
 /** The ids of the records this device created for `entity` — oldest first. */

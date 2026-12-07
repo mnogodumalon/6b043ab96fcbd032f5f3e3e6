@@ -14,7 +14,7 @@
 //      file stays language-free.
 
 import { Sentry } from '@/lib/sentry';
-import { LOOKUP_OPTIONS } from '@/types/app';
+import { LOOKUP_OPTIONS, geoForWire } from '@/types/app';
 import { withConsent } from '@/lib/consent';
 import { setFieldPolicy, type FieldPolicy } from '@/lib/journey/policy';
 
@@ -807,6 +807,13 @@ async function throwSubmitError(res: Response): Promise<never> {
   throw new SubmitFailedError(`HTTP ${res.status}`);
 }
 
+/** A point the visitor picked is sent with its `info` — the API refuses one without (geoForWire). */
+function withGeoInfo(fields: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(fields)) out[k] = geoForWire(v);
+  return out;
+}
+
 /**
  * Creates a record through the public grant. Solves (or reuses a pre-solved)
  * PoW token; a 403 gets exactly one transparent retry with a fresh token
@@ -820,6 +827,7 @@ export async function createPublicRecord(
   fields = dropPresetFields(page, normalizeApplookupRefs(cfg, page, fields));
   // EF-32: without the consent tick the e-mail is not sent — whatever the page's code does
   fields = withConsent(page.entity, fields);
+  fields = withGeoInfo(fields);
   const path = `/apps/${page.app_id}/records`;
   if (cfg.preview) {
     // A preview submit creates a REAL record — deliberately: a form you
@@ -1001,7 +1009,7 @@ export async function updatePublicRecord(
   const body: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(fields)) {
     if (allowed && !allowed.has(k)) continue;
-    if (v !== undefined) body[k] = v;
+    if (v !== undefined) body[k] = geoForWire(v);
   }
   const r = await mutatePublicRecord(cfg, page, 'PATCH', appId, recordId, key, body);
   return r ?? { id: recordId, fields: body, created_at: null, updated_at: null };

@@ -78,7 +78,7 @@
           "fulltype": "string/email",
           "description": "A valid email address (or `null`/`None`).",
           "required": false,
-          "in_list": true,
+          "in_list": false,
           "in_mobile_list": false,
           "in_text": false,
           "in_structured_search": null,
@@ -96,16 +96,18 @@
           "fulltype": "lookup/radio",
           "description": "One selected option of multiple available options (or `null`/`None`).\n\nThe available options are defined in the `lookup_data` attribute of this control.\n\nThe field value will be the key in this `lookup_data` attribute (or `null`/`None`).\n\nDisplayed as radio button fields in HTML pages.",
           "required": true,
-          "in_list": true,
-          "in_mobile_list": false,
+          "in_list": false,
+          "in_mobile_list": true,
           "in_text": false,
-          "in_structured_search": null,
+          "in_structured_search": "simple",
           "in_fulltext_search": true,
           "in_expert_search": true,
           "translations": null,
           "lookup_data": {
             "leitungskraft": "Leitungskraft",
-            "sachbearbeitung": "Sachbearbeitung Fortbildung"
+            "sachbearbeitung": "Sachbearbeitung Fortbildung",
+            "mitarbeiter": "Mitarbeiter*in",
+            "sonstiges": "Sonstiges"
           },
           "lookup_items": {
             "leitungskraft": {
@@ -118,6 +120,18 @@
               "kind": "lookupitem",
               "url": null,
               "label": "Sachbearbeitung Fortbildung",
+              "translations": null
+            },
+            "mitarbeiter": {
+              "kind": "lookupitem",
+              "url": null,
+              "label": "Mitarbeiter*in",
+              "translations": null
+            },
+            "sonstiges": {
+              "kind": "lookupitem",
+              "url": null,
+              "label": "Sonstiges",
               "translations": null
             }
           }
@@ -133,7 +147,7 @@
           "description": "A string value not longer than 4000 characters (or `null`/`None`).",
           "required": false,
           "in_list": true,
-          "in_mobile_list": false,
+          "in_mobile_list": true,
           "in_text": false,
           "in_structured_search": null,
           "in_fulltext_search": true,
@@ -141,24 +155,54 @@
           "translations": null
         },
         "standort": {
-          "kind": "applookupselectcontrol",
+          "kind": "lookupselectcontrol",
           "url": "https://my.living-apps.de/rest/v1/apps/6b043a9deed16d3125fbe8d9/controls/standort",
           "identifier": "standort",
           "label": "Standort",
-          "type": "applookup",
+          "type": "lookup",
           "subtype": "select",
-          "fulltype": "applookup/select",
-          "description": "A reference to a LivingApp record from the target lookup app 'Standorte' with the id `6b043a989170fbb45cc768c5` (or `null`/`None`).\n\nThe field value will be a valid record URL in the form `https://my.living-apps.de/rest/v1/apps/6b043a989170fbb45cc768c5/records/<record-id>` (or `null`/`None`).\n\nWhen writing, either pass a record URL through exactly as this API returned it, or send the portable relative form `/apps/6b043a989170fbb45cc768c5/records/<record-id>`. Other equivalent record-URL forms are accepted as well.\n\nDisplayed as single-select field in HTML pages.",
+          "fulltype": "lookup/select",
+          "description": "One selected option of multiple available options (or `null`/`None`).\n\nThe available options are defined in the `lookup_data` attribute of this control.\n\nThe field value will be the key in this `lookup_data` attribute (or `null`/`None`).\n\nDisplayed as single-select field in HTML pages.",
           "required": false,
-          "in_list": false,
-          "in_mobile_list": false,
+          "in_list": true,
+          "in_mobile_list": true,
           "in_text": false,
-          "in_structured_search": null,
-          "in_fulltext_search": null,
+          "in_structured_search": "simple",
+          "in_fulltext_search": true,
           "in_expert_search": true,
           "translations": null,
-          "lookup_app": "https://my.living-apps.de/rest/v1/apps/6b043a989170fbb45cc768c5",
-          "on_delete": null
+          "lookup_data": {
+            "ortenau": "Ortenau",
+            "stuttgart": "Stuttgart",
+            "aschaffenburg": "Aschaffenburg",
+            "sonstige": "Sonstige"
+          },
+          "lookup_items": {
+            "ortenau": {
+              "kind": "lookupitem",
+              "url": null,
+              "label": "Ortenau",
+              "translations": null
+            },
+            "stuttgart": {
+              "kind": "lookupitem",
+              "url": null,
+              "label": "Stuttgart",
+              "translations": null
+            },
+            "aschaffenburg": {
+              "kind": "lookupitem",
+              "url": null,
+              "label": "Aschaffenburg",
+              "translations": null
+            },
+            "sonstige": {
+              "kind": "lookupitem",
+              "url": null,
+              "label": "Sonstige",
+              "translations": null
+            }
+          }
         }
       }
     },
@@ -177,7 +221,7 @@
           "fulltype": "applookup/select",
           "description": "A reference to a LivingApp record from the target lookup app 'Personen' with the id `6b043a9deed16d3125fbe8d9` (or `null`/`None`).\n\nThe field value will be a valid record URL in the form `https://my.living-apps.de/rest/v1/apps/6b043a9deed16d3125fbe8d9/records/<record-id>` (or `null`/`None`).\n\nWhen writing, either pass a record URL through exactly as this API returned it, or send the portable relative form `/apps/6b043a9deed16d3125fbe8d9/records/<record-id>`. Other equivalent record-URL forms are accepted as well.\n\nDisplayed as single-select field in HTML pages.",
           "required": true,
-          "in_list": true,
+          "in_list": false,
           "in_mobile_list": true,
           "in_text": true,
           "in_structured_search": null,
@@ -269,11 +313,11 @@
           "fulltype": "date/datetimeminute",
           "description": "A specific moment in time consisting of year, month, day, hour and minute (or `null`/`None`)\n\nThe field value will be a string in the format `<YYYY>-<MM>-<DD>T<HH>:<MM>` (or `null`/`None`).\n\nFor example: `2000-02-29T11:30`.\n\nFor `POST`/`PUT`/`PATCH` requests the REST API uses a liberal parsing approach so that strings like `2026`, `February 29, 2000 12:34 MEST`, `letztes Jahr` etc. will be accepted as value datetime values. However this runs the risk of parsing ambiguous values incorrectly. To ensure reliable parsing it is best to use the canonical format specified above.",
           "required": true,
-          "in_list": false,
+          "in_list": true,
           "in_mobile_list": false,
           "in_text": false,
-          "in_structured_search": null,
-          "in_fulltext_search": null,
+          "in_structured_search": "simple",
+          "in_fulltext_search": true,
           "in_expert_search": true,
           "translations": null
         },
@@ -291,7 +335,7 @@
           "in_mobile_list": false,
           "in_text": false,
           "in_structured_search": null,
-          "in_fulltext_search": null,
+          "in_fulltext_search": false,
           "in_expert_search": true,
           "translations": null
         },
@@ -309,7 +353,7 @@
           "in_mobile_list": false,
           "in_text": false,
           "in_structured_search": null,
-          "in_fulltext_search": null,
+          "in_fulltext_search": false,
           "in_expert_search": true,
           "translations": null,
           "precision": null
@@ -328,7 +372,7 @@
           "in_mobile_list": false,
           "in_text": false,
           "in_structured_search": null,
-          "in_fulltext_search": null,
+          "in_fulltext_search": false,
           "in_expert_search": true,
           "translations": null,
           "precision": null
@@ -347,7 +391,7 @@
           "in_mobile_list": false,
           "in_text": false,
           "in_structured_search": null,
-          "in_fulltext_search": null,
+          "in_fulltext_search": false,
           "in_expert_search": true,
           "translations": null,
           "precision": null
@@ -366,7 +410,7 @@
           "in_mobile_list": false,
           "in_text": false,
           "in_structured_search": null,
-          "in_fulltext_search": null,
+          "in_fulltext_search": false,
           "in_expert_search": true,
           "translations": null,
           "precision": null
@@ -385,7 +429,7 @@
           "in_mobile_list": false,
           "in_text": false,
           "in_structured_search": null,
-          "in_fulltext_search": null,
+          "in_fulltext_search": false,
           "in_expert_search": true,
           "translations": null,
           "precision": null
@@ -404,7 +448,7 @@
           "in_mobile_list": false,
           "in_text": false,
           "in_structured_search": null,
-          "in_fulltext_search": null,
+          "in_fulltext_search": false,
           "in_expert_search": true,
           "translations": null,
           "precision": null
@@ -423,7 +467,7 @@
           "in_mobile_list": false,
           "in_text": false,
           "in_structured_search": null,
-          "in_fulltext_search": null,
+          "in_fulltext_search": false,
           "in_expert_search": true,
           "translations": null
         },
@@ -441,7 +485,7 @@
           "in_mobile_list": false,
           "in_text": false,
           "in_structured_search": null,
-          "in_fulltext_search": null,
+          "in_fulltext_search": false,
           "in_expert_search": true,
           "translations": null
         },
@@ -455,11 +499,11 @@
           "fulltype": "applookup/select",
           "description": "A reference to a LivingApp record from the target lookup app 'Personen' with the id `6b043a9deed16d3125fbe8d9` (or `null`/`None`).\n\nThe field value will be a valid record URL in the form `https://my.living-apps.de/rest/v1/apps/6b043a9deed16d3125fbe8d9/records/<record-id>` (or `null`/`None`).\n\nWhen writing, either pass a record URL through exactly as this API returned it, or send the portable relative form `/apps/6b043a9deed16d3125fbe8d9/records/<record-id>`. Other equivalent record-URL forms are accepted as well.\n\nDisplayed as single-select field in HTML pages.",
           "required": true,
-          "in_list": false,
-          "in_mobile_list": false,
+          "in_list": true,
+          "in_mobile_list": true,
           "in_text": false,
-          "in_structured_search": null,
-          "in_fulltext_search": null,
+          "in_structured_search": "simple",
+          "in_fulltext_search": false,
           "in_expert_search": true,
           "translations": null,
           "lookup_app": "https://my.living-apps.de/rest/v1/apps/6b043a9deed16d3125fbe8d9",
@@ -495,47 +539,24 @@
           "fulltype": "lookup/select",
           "description": "One selected option of multiple available options (or `null`/`None`).\n\nThe available options are defined in the `lookup_data` attribute of this control.\n\nThe field value will be the key in this `lookup_data` attribute (or `null`/`None`).\n\nDisplayed as single-select field in HTML pages.",
           "required": true,
-          "in_list": false,
-          "in_mobile_list": false,
+          "in_list": true,
+          "in_mobile_list": true,
           "in_text": false,
-          "in_structured_search": null,
-          "in_fulltext_search": null,
+          "in_structured_search": "simple",
+          "in_fulltext_search": true,
           "in_expert_search": true,
           "translations": null,
           "lookup_data": {
-            "antrag_gestellt": "Antrag gestellt",
-            "stellungnahme": "Stellungnahme Vorgesetzte/r",
-            "abstimmung": "Abstimmung Leitungskräfte",
-            "ueberarbeitung": "Überarbeitung",
+            "beantragt": "Beantragt",
             "genehmigt": "Genehmigt",
-            "abgelehnt": "Abgelehnt",
-            "abrechnung": "Abrechnung",
-            "zahlung_offen": "Zahlung offen",
+            "abgewiesen": "Abgewiesen",
             "abgeschlossen": "Abgeschlossen"
           },
           "lookup_items": {
-            "antrag_gestellt": {
+            "beantragt": {
               "kind": "lookupitem",
               "url": null,
-              "label": "Antrag gestellt",
-              "translations": null
-            },
-            "stellungnahme": {
-              "kind": "lookupitem",
-              "url": null,
-              "label": "Stellungnahme Vorgesetzte/r",
-              "translations": null
-            },
-            "abstimmung": {
-              "kind": "lookupitem",
-              "url": null,
-              "label": "Abstimmung Leitungskräfte",
-              "translations": null
-            },
-            "ueberarbeitung": {
-              "kind": "lookupitem",
-              "url": null,
-              "label": "Überarbeitung",
+              "label": "Beantragt",
               "translations": null
             },
             "genehmigt": {
@@ -544,22 +565,10 @@
               "label": "Genehmigt",
               "translations": null
             },
-            "abgelehnt": {
+            "abgewiesen": {
               "kind": "lookupitem",
               "url": null,
-              "label": "Abgelehnt",
-              "translations": null
-            },
-            "abrechnung": {
-              "kind": "lookupitem",
-              "url": null,
-              "label": "Abrechnung",
-              "translations": null
-            },
-            "zahlung_offen": {
-              "kind": "lookupitem",
-              "url": null,
-              "label": "Zahlung offen",
+              "label": "Abgewiesen",
               "translations": null
             },
             "abgeschlossen": {
@@ -584,7 +593,7 @@
           "in_mobile_list": false,
           "in_text": false,
           "in_structured_search": null,
-          "in_fulltext_search": null,
+          "in_fulltext_search": false,
           "in_expert_search": true,
           "translations": null,
           "lookup_data": {
@@ -619,8 +628,8 @@
           "in_list": false,
           "in_mobile_list": false,
           "in_text": false,
-          "in_structured_search": null,
-          "in_fulltext_search": null,
+          "in_structured_search": "simple",
+          "in_fulltext_search": false,
           "in_expert_search": true,
           "translations": null,
           "lookup_data": {
@@ -670,7 +679,7 @@
           "in_mobile_list": false,
           "in_text": false,
           "in_structured_search": null,
-          "in_fulltext_search": null,
+          "in_fulltext_search": false,
           "in_expert_search": true,
           "translations": null,
           "precision": null
@@ -689,7 +698,7 @@
           "in_mobile_list": false,
           "in_text": false,
           "in_structured_search": null,
-          "in_fulltext_search": null,
+          "in_fulltext_search": false,
           "in_expert_search": true,
           "translations": null,
           "precision": null
@@ -708,7 +717,7 @@
           "in_mobile_list": false,
           "in_text": false,
           "in_structured_search": null,
-          "in_fulltext_search": null,
+          "in_fulltext_search": false,
           "in_expert_search": true,
           "translations": null,
           "precision": null
@@ -727,7 +736,7 @@
           "in_mobile_list": false,
           "in_text": false,
           "in_structured_search": null,
-          "in_fulltext_search": null,
+          "in_fulltext_search": false,
           "in_expert_search": true,
           "translations": null,
           "precision": null
@@ -746,7 +755,7 @@
           "in_mobile_list": false,
           "in_text": false,
           "in_structured_search": null,
-          "in_fulltext_search": null,
+          "in_fulltext_search": false,
           "in_expert_search": true,
           "translations": null,
           "precision": null
@@ -765,7 +774,7 @@
           "in_mobile_list": false,
           "in_text": false,
           "in_structured_search": null,
-          "in_fulltext_search": null,
+          "in_fulltext_search": false,
           "in_expert_search": true,
           "translations": null,
           "precision": null
@@ -784,7 +793,7 @@
           "in_mobile_list": false,
           "in_text": false,
           "in_structured_search": null,
-          "in_fulltext_search": null,
+          "in_fulltext_search": false,
           "in_expert_search": true,
           "translations": null,
           "precision": null
@@ -803,7 +812,7 @@
           "in_mobile_list": false,
           "in_text": false,
           "in_structured_search": null,
-          "in_fulltext_search": null,
+          "in_fulltext_search": false,
           "in_expert_search": true,
           "translations": null
         },
@@ -821,7 +830,7 @@
           "in_mobile_list": false,
           "in_text": false,
           "in_structured_search": null,
-          "in_fulltext_search": null,
+          "in_fulltext_search": false,
           "in_expert_search": true,
           "translations": null
         },
@@ -839,7 +848,7 @@
           "in_mobile_list": false,
           "in_text": false,
           "in_structured_search": null,
-          "in_fulltext_search": null,
+          "in_fulltext_search": false,
           "in_expert_search": true,
           "translations": null
         },
@@ -857,7 +866,7 @@
           "in_mobile_list": false,
           "in_text": false,
           "in_structured_search": null,
-          "in_fulltext_search": null,
+          "in_fulltext_search": false,
           "in_expert_search": true,
           "translations": null
         },
@@ -875,7 +884,7 @@
           "in_mobile_list": false,
           "in_text": false,
           "in_structured_search": null,
-          "in_fulltext_search": null,
+          "in_fulltext_search": false,
           "in_expert_search": true,
           "translations": null,
           "precision": null
@@ -894,7 +903,7 @@
           "in_mobile_list": false,
           "in_text": false,
           "in_structured_search": null,
-          "in_fulltext_search": null,
+          "in_fulltext_search": false,
           "in_expert_search": true,
           "translations": null
         },
@@ -912,7 +921,7 @@
           "in_mobile_list": false,
           "in_text": false,
           "in_structured_search": null,
-          "in_fulltext_search": null,
+          "in_fulltext_search": false,
           "in_expert_search": true,
           "translations": null
         },
@@ -930,7 +939,7 @@
           "in_mobile_list": false,
           "in_text": false,
           "in_structured_search": null,
-          "in_fulltext_search": null,
+          "in_fulltext_search": false,
           "in_expert_search": true,
           "translations": null,
           "lookup_data": {
@@ -973,7 +982,7 @@
           "in_mobile_list": false,
           "in_text": false,
           "in_structured_search": null,
-          "in_fulltext_search": null,
+          "in_fulltext_search": false,
           "in_expert_search": true,
           "translations": null,
           "precision": null
@@ -991,8 +1000,8 @@
           "in_list": false,
           "in_mobile_list": false,
           "in_text": false,
-          "in_structured_search": null,
-          "in_fulltext_search": null,
+          "in_structured_search": "simple",
+          "in_fulltext_search": true,
           "in_expert_search": true,
           "translations": null
         },
@@ -1010,7 +1019,7 @@
           "in_mobile_list": false,
           "in_text": false,
           "in_structured_search": null,
-          "in_fulltext_search": null,
+          "in_fulltext_search": false,
           "in_expert_search": true,
           "translations": null
         },
@@ -1028,7 +1037,7 @@
           "in_mobile_list": false,
           "in_text": false,
           "in_structured_search": null,
-          "in_fulltext_search": null,
+          "in_fulltext_search": false,
           "in_expert_search": true,
           "translations": null
         }

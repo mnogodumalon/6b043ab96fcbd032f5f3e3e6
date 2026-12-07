@@ -8,7 +8,7 @@
  * applookup = record URL or id, numbers as number or numeric string) and
  * always return something renderable.
  */
-import type { JourneyPort, JourneyRecord } from './port';
+import type { ReadPort, JourneyRecord } from './port';
 import type { EntityKey, RecordFieldKey } from './rules';
 import { formatDate, formatDateTime } from '@/lib/formatters';
 
@@ -109,7 +109,7 @@ export function fieldRef(r: JourneyRecord, key: string): string | null {
  *   const now = await freshRef(port, 'veranstaltungen', eventId, 'aktive_interaktion');
  *   if (now !== shownInteractionId) { tell the visitor it changed, reload, do not send }
  */
-export async function freshRef<E extends EntityKey>(port: JourneyPort, entity: E, id: string, field: RecordFieldKey<E>): Promise<string | null> {
+export async function freshRef<E extends EntityKey>(port: ReadPort, entity: E, id: string, field: RecordFieldKey<E>): Promise<string | null> {
   // a REFERENCE field only (typed): on a yes/no it can never return an id and every send was refused
   // (EF-31, Bau 19: freshRef(port, 'interaktionen', id, 'ist_aktiv') — use freshFlag for that)
   const rec = await port.get(entity, id);
@@ -118,7 +118,7 @@ export async function freshRef<E extends EntityKey>(port: JourneyPort, entity: E
 
 /** A yes/no read fresh — `await freshFlag(port, 'interaktionen', shownId, 'aktiv') === true` (the
  *  „genau eine aktiv“ model, EXCLUSIVE_FLAGS). null when the record is gone. */
-export async function freshFlag(port: JourneyPort, entity: EntityKey, id: string, field: string): Promise<boolean | null> {
+export async function freshFlag(port: ReadPort, entity: EntityKey, id: string, field: string): Promise<boolean | null> {
   const rec = await port.get(entity, id);
   if (!rec) return null;
   const v = (rec.fields as Record<string, unknown>)[field];

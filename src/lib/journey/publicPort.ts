@@ -24,8 +24,10 @@ import {
   updatePublicRecord,
   type PublicPageConfig,
   type PublicPagesConfig,
+  type PublicRecordResult,
 } from '@/lib/publicClient';
 import { JourneyPortError, toWirePayload, type JourneyPort, type JourneyRecord } from './port';
+import { Sentry } from '@/lib/sentry';
 import { matchesSearch } from './search';
 import { ENTITIES, type EntityKey } from './rules';
 import { LOOKUP_OPTIONS } from '@/types/app';
@@ -73,6 +75,27 @@ export interface PublicJourneyPort extends JourneyPort {
   removeOwn(entity: EntityKey, id: string, key: string): Promise<void>;
 }
 
+/** F3: a list this door could not hand out whole — `isIncompleteList` (port.ts) recognises it by its name */
+export class IncompleteListError extends Error {
+  readonly entity: string;
+  readonly read: number;
+  /** what WAS read — a single record found in it is certain, whatever the list's end */
+  readonly partial: Record<string, PublicRecordResult>;
+  constructor(entity: string, read: number, partial: Record<string, PublicRecordResult> = {}) {
+    super(`list of ${entity} incomplete after ${read} records`);
+    this.name = 'IncompleteListError';
+    this.entity = entity;
+    this.read = read;
+    this.partial = partial;
+  }
+}
+
+/** F3: one answer of a list without a declared max_records (the grant's default, DEFAULT_LIST_RECORDS) */
+const DEFAULT_PAGE = 100;
+/** F3: past this many pages the page says it cannot check safely instead of reading on */
+const PAGE_CEILING = 40;
+const reported = new Set<string>();
+
 export function createPublicPort(cfg: PublicPagesConfig, page: PublicPageConfig): PublicJourneyPort {
   // The proof-of-work for every create is solved while the visitor reads and
   // types, not when they press „Senden“ (Abnahme 7: the confirmation took
@@ -100,6 +123,43 @@ export function createPublicPort(cfg: PublicPagesConfig, page: PublicPageConfig)
       throw e;                                                  // a network error stays one (offline way)
     }
   };
+  // F3: the grant answers ONE page (at most the list policy's max_records) — a page that counts reads
+  // page after page with `offset` until a short page ends the list. When it cannot be sure it has the
+  // whole list (the same records come back, or past PAGE_CEILING pages) it throws IncompleteListError
+  // and reports once — never a silent count from the first page.
+  const pageSize = (appId: string): number => {
+    const sizes = (page.endpoints ?? []).filter(e => e.op === 'list' && e.app_id === appId).map(e => Number(e.max_records) || 0);
+    return Math.max(0, ...sizes) || DEFAULT_PAGE;
+  };
+  const readWhole = async (entity: EntityKey): Promise<Record<string, PublicRecordResult>> => {
+    const appId = appIdOf(entity);
+    const size = pageSize(appId);
+    const out: Record<string, PublicRecordResult> = {};
+    // a record that came at offset ≥ size proves the door pages per answer; until then a list that reached
+    // `size` may be a list the platform cut as a WHOLE (max_records of the whole list, an empty page after
+    // it) — unproven live, so it counts as incomplete, never as „exactly size“
+    let beyond = false;
+    for (let n = 0, offset = 0; ; n++) {
+      if (n >= PAGE_CEILING) return incomplete(entity, out);
+      const part = await listPublicRecords(cfg, page, { appId, limit: size, offset });
+      const ids = Object.keys(part);
+      if (ids.some(id => id in out)) return incomplete(entity, out);   // the door ignores the offset
+      Object.assign(out, part);
+      if (offset >= size && ids.length > 0) beyond = true;
+      if (ids.length < size) return Object.keys(out).length >= size && !beyond ? incomplete(entity, out) : out;
+      offset += ids.length;
+    }
+  };
+  const incomplete = (entity: string, out: Record<string, PublicRecordResult>): never => {
+    const err = new IncompleteListError(entity, Object.keys(out).length, out);
+    if (!reported.has(entity)) {
+      reported.add(entity);
+      try {
+        Sentry.captureException(err, { tags: { public_list: 'incomplete', entity, page: page.title ?? '' }, extra: { read: Object.keys(out).length } });
+      } catch { /* Sentry unavailable */ }
+    }
+    throw err;
+  };
   const port: PublicJourneyPort = {
     door: 'public',
     editOwn: eo ? { entity: eo.entity, fields: [...eo.fields], keyField: eo.key_field } : null,
@@ -111,9 +171,9 @@ export function createPublicPort(cfg: PublicPagesConfig, page: PublicPageConfig)
         const one = await parentRecord();
         return one ? [one] : [];
       }
-      const map = await listPublicRecords(cfg, page, {
-        appId: appIdOf(entity), limit: opts?.limit ?? 500, offset: opts?.offset,
-      });
+      const map = opts?.limit !== undefined || opts?.offset !== undefined
+        ? await listPublicRecords(cfg, page, { appId: appIdOf(entity), limit: opts?.limit, offset: opts?.offset })
+        : await readWhole(entity);
       const rows = Object.entries(map).map(([id, r]): JourneyRecord => ({
         id: r.id ?? id,
         fields: hydrateLookups(entity, (r.fields ?? {}) as Record<string, unknown>),
@@ -135,8 +195,18 @@ export function createPublicPort(cfg: PublicPagesConfig, page: PublicPageConfig)
     // No per-record path on a grant: the page the grant hands out is searched.
     async get(entity, id) {
       if (doorParent && entity === doorParent.entity) return parentRecord(id);
-      const rows = await port.list(entity);
-      return rows.find(r => r.id === id) ?? null;
+      try {
+        const rows = await port.list(entity);
+        return rows.find(r => r.id === id) ?? null;
+      } catch (e) {
+        // corpus X2 (04.12.2026): the active question — a list of ONE the grant cuts — read whole came back
+        // „one, then nothing“, which cannot be told from a cut list; the record looked for WAS read, and the
+        // send failed over the list's end. Only a record not read stays unknown (the error goes on).
+        const hit = e instanceof IncompleteListError ? Object.entries(e.partial).find(([k, r]) => (r.id ?? k) === id) : undefined;
+        if (!hit) throw e;
+        const [k, r] = hit;
+        return { id: r.id ?? k, fields: hydrateLookups(entity, (r.fields ?? {}) as Record<string, unknown>), createdAt: r.created_at ?? null };
+      }
     },
     async create(entity, values) {
       const appId = appIdOf(entity);

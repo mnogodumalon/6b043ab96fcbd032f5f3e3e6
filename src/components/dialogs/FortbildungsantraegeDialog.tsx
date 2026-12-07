@@ -14,7 +14,7 @@
  *  ✓ useState<FortbildungsantraegeDialogDefaults | undefined>(undefined)
  */
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import type { Fortbildungsantraege, Personen, LookupValue } from '@/types/app';
+import type { Fortbildungsantraege, Personen, LookupValue, CreateFortbildungsantraege } from '@/types/app';
 import { APP_IDS, LOOKUP_OPTIONS } from '@/types/app';
 import { extractRecordId, createRecordUrl, cleanFieldsForApi, extractRecordIds, uploadFile, getUserProfile, LivingAppsService } from '@/services/livingAppsService';
 import {
@@ -32,10 +32,6 @@ import { requiredMessage } from '@/lib/journey/messages';
 import { displayNameOf } from '@/lib/journey/rules';
 import { t, appLabel, fieldLabel, lookupLabel, localeTag, CURRENCY } from '@/i18n';
 import { Textarea } from '@/components/ui/textarea';
-import {
-  Select, SelectContent, SelectItem,
-  SelectTrigger, SelectValue,
-} from '@/components/ui/select';
 import { Combobox, MultiCombobox } from '@/components/Combobox';
 import { PersonenDialog } from '@/components/dialogs/PersonenDialog';
 import { DatePicker } from '@/components/DatePicker';
@@ -133,7 +129,7 @@ export function FortbildungsantraegeDialog({ open, onClose, onSubmit, defaultVal
   }
   // Fields the plan assigns to a tool (empty without a plan).
   const SYSTEM_ASSIGNED: string[] = [];
-  const PLAN_CREATE_PRESETS: Record<string, unknown> = {"status": "antrag_gestellt"};
+  const PLAN_CREATE_PRESETS: Partial<CreateFortbildungsantraege> = {};
   const [showErrors, setShowErrors] = useState(false);
   const REQUIRED_FIELDS = ['antragsteller', 'titel', 'veranstalter', 'ort', 'beginn', 'ende', 'gesamtkosten', 'leitungskraft', 'status'] as const;
   const missingRequired = REQUIRED_FIELDS.filter(k => {
@@ -294,7 +290,7 @@ export function FortbildungsantraegeDialog({ open, onClose, onSubmit, defaultVal
         }
       }
       const photoContext = contextParts.length ? contextParts.join('\n') : undefined;
-      const schema = `{\n  "antragsteller": string | null, // Display name from Personen (see <available-records>)\n  "titel": string | null, // Titel der Veranstaltung\n  "veranstalter": string | null, // Veranstalter\n  "ort": string | null, // Ort der Veranstaltung oder digitales Format\n  "zielgruppe": string | null, // Zielgruppe\n  "beginn": string | null, // YYYY-MM-DDTHH:MM\n  "ende": string | null, // YYYY-MM-DDTHH:MM\n  "arbeitsbefreiung_tage": number | null, // Arbeitsbefreiung in Tagen\n  "arbeitsbefreiung_stunden": number | null, // Arbeitsbefreiung in Stunden\n  "kosten_unterkunft_verpflegung": number | null, // Kosten Unterkunft und Verpflegung (€)\n  "kursgebuehren": number | null, // Kursgebühren (€)\n  "fahrtkosten": number | null, // Fahrtkosten (€)\n  "gesamtkosten": number | null, // Gesamtkosten (€)\n  "ausschreibung_link": string | null, // Link zur Ausschreibung\n  "leitungskraft": string | null, // Display name from Personen (see <available-records>)\n  "weitere_leitungskraefte": string[] | null, // Display names from Personen, one per referenced record (see <available-records>)\n  "status": LookupValue | null, // Status (select one key: "antrag_gestellt" | "stellungnahme" | "abstimmung" | "ueberarbeitung" | "genehmigt" | "abgelehnt" | "abrechnung" | "zahlung_offen" | "abgeschlossen") mapping: antrag_gestellt=Antrag gestellt, stellungnahme=Stellungnahme Vorgesetzte/r, abstimmung=Abstimmung Leitungskräfte, ueberarbeitung=Überarbeitung, genehmigt=Genehmigt, abgelehnt=Abgelehnt, abrechnung=Abrechnung, zahlung_offen=Zahlung offen, abgeschlossen=Abgeschlossen\n  "genehmigung_vorschlag": LookupValue | null, // Genehmigung (select one key: "ja" | "nein") mapping: ja=Ja, nein=Nein\n  "kategorie": LookupValue | null, // Fortbildungskategorie (select one key: "kategorie_1" | "kategorie_2" | "kategorie_3" | "fachtag") mapping: kategorie_1=Kategorie 1, kategorie_2=Kategorie 2, kategorie_3=Kategorie 3, fachtag=Fachtag\n  "fortbildungstage": number | null, // Fortbildungstage (Tage)\n  "fortbildungsstunden": number | null, // Fortbildungsstunden\n  "dienstbefreiung_tage": number | null, // Dienstbefreiung in Tagen\n  "dienstbefreiung_stunden": number | null, // Dienstbefreiung in Stunden\n  "kostenuebernahme": number | null, // Kostenübernahme in Höhe von (€)\n  "eigenanteil": number | null, // Eigenanteil (€)\n  "restanspruch_tage": number | null, // Restanspruch Fortbildungstage (2 Jahre)\n  "beginn_zeitraum": string | null, // YYYY-MM-DD\n  "bemerkung": string | null, // Bemerkung\n  "genehmigt_am": string | null, // YYYY-MM-DD\n  "mitteilung_antragsteller": boolean | null, // Antragsteller/in wurde informiert (inkl. verbleibender Fortbildungstage)\n  "tatsaechliche_kosten": number | null, // Tatsächliche Gesamtkosten (€)\n  "abrechnung_datum": string | null, // YYYY-MM-DD\n  "abrechnung_bemerkung": string | null, // Bemerkung zur Abrechnung\n  "zahlungsart": LookupValue | null, // Zahlungsart (select one key: "eigenanteil_anfordern" | "restbetrag_ueberweisen" | "keine_zahlung") mapping: eigenanteil_anfordern=Eigenanteil wird angefordert, restbetrag_ueberweisen=Restbetrag wird überwiesen, keine_zahlung=Keine Zahlung nötig\n  "zahlungsbetrag": number | null, // Zahlungsbetrag (€)\n  "zahlungseingang": boolean | null, // Zahlung eingegangen bzw. erfolgt\n  "zahlungseingang_datum": string | null, // YYYY-MM-DD\n  "abschluss_datum": string | null, // YYYY-MM-DD\n}`;
+      const schema = `{\n  "antragsteller": string | null, // Display name from Personen (see <available-records>)\n  "titel": string | null, // Titel der Veranstaltung\n  "veranstalter": string | null, // Veranstalter\n  "ort": string | null, // Ort der Veranstaltung oder digitales Format\n  "zielgruppe": string | null, // Zielgruppe\n  "beginn": string | null, // YYYY-MM-DDTHH:MM\n  "ende": string | null, // YYYY-MM-DDTHH:MM\n  "arbeitsbefreiung_tage": number | null, // Arbeitsbefreiung in Tagen\n  "arbeitsbefreiung_stunden": number | null, // Arbeitsbefreiung in Stunden\n  "kosten_unterkunft_verpflegung": number | null, // Kosten Unterkunft und Verpflegung (€)\n  "kursgebuehren": number | null, // Kursgebühren (€)\n  "fahrtkosten": number | null, // Fahrtkosten (€)\n  "gesamtkosten": number | null, // Gesamtkosten (€)\n  "ausschreibung_link": string | null, // Link zur Ausschreibung\n  "leitungskraft": string | null, // Display name from Personen (see <available-records>)\n  "weitere_leitungskraefte": string[] | null, // Display names from Personen, one per referenced record (see <available-records>)\n  "status": LookupValue | null, // Status (select one key: "beantragt" | "genehmigt" | "abgewiesen" | "abgeschlossen") mapping: beantragt=Beantragt, genehmigt=Genehmigt, abgewiesen=Abgewiesen, abgeschlossen=Abgeschlossen\n  "genehmigung_vorschlag": LookupValue | null, // Genehmigung (select one key: "ja" | "nein") mapping: ja=Ja, nein=Nein\n  "kategorie": LookupValue | null, // Fortbildungskategorie (select one key: "kategorie_1" | "kategorie_2" | "kategorie_3" | "fachtag") mapping: kategorie_1=Kategorie 1, kategorie_2=Kategorie 2, kategorie_3=Kategorie 3, fachtag=Fachtag\n  "fortbildungstage": number | null, // Fortbildungstage (Tage)\n  "fortbildungsstunden": number | null, // Fortbildungsstunden\n  "dienstbefreiung_tage": number | null, // Dienstbefreiung in Tagen\n  "dienstbefreiung_stunden": number | null, // Dienstbefreiung in Stunden\n  "kostenuebernahme": number | null, // Kostenübernahme in Höhe von (€)\n  "eigenanteil": number | null, // Eigenanteil (€)\n  "restanspruch_tage": number | null, // Restanspruch Fortbildungstage (2 Jahre)\n  "beginn_zeitraum": string | null, // YYYY-MM-DD\n  "bemerkung": string | null, // Bemerkung\n  "genehmigt_am": string | null, // YYYY-MM-DD\n  "mitteilung_antragsteller": boolean | null, // Antragsteller/in wurde informiert (inkl. verbleibender Fortbildungstage)\n  "tatsaechliche_kosten": number | null, // Tatsächliche Gesamtkosten (€)\n  "abrechnung_datum": string | null, // YYYY-MM-DD\n  "abrechnung_bemerkung": string | null, // Bemerkung zur Abrechnung\n  "zahlungsart": LookupValue | null, // Zahlungsart (select one key: "eigenanteil_anfordern" | "restbetrag_ueberweisen" | "keine_zahlung") mapping: eigenanteil_anfordern=Eigenanteil wird angefordert, restbetrag_ueberweisen=Restbetrag wird überwiesen, keine_zahlung=Keine Zahlung nötig\n  "zahlungsbetrag": number | null, // Zahlungsbetrag (€)\n  "zahlungseingang": boolean | null, // Zahlung eingegangen bzw. erfolgt\n  "zahlungseingang_datum": string | null, // YYYY-MM-DD\n  "abschluss_datum": string | null, // YYYY-MM-DD\n}`;
       const raw = await extractFromInput<Record<string, unknown>>(schema, {
         dataUri: uri,
         userText: aiText.trim() || undefined,
@@ -395,7 +391,7 @@ export function FortbildungsantraegeDialog({ open, onClose, onSubmit, defaultVal
         <Label htmlFor="antragsteller">{labelFor('antragsteller')} <span className="text-destructive" aria-hidden="true">*</span></Label>
         <Combobox
           id="antragsteller"
-          placeholder="Wer beantragt?"
+          placeholder=""
           items={personenListAll.map(r => ({
             id: r.record_id,
             label: displayNameOf('personen', r.fields as Record<string, unknown>) || r.record_id,
@@ -415,7 +411,7 @@ export function FortbildungsantraegeDialog({ open, onClose, onSubmit, defaultVal
         <Label htmlFor="titel">{labelFor('titel')} <span className="text-destructive" aria-hidden="true">*</span></Label>
         <Input
           id="titel"
-          placeholder="z. B. Erste Hilfe für Teams"
+          placeholder=""
           value={fields.titel ?? ''}
           onChange={e => setFields(f => ({ ...f, titel: e.target.value }))}
           required
@@ -430,7 +426,7 @@ export function FortbildungsantraegeDialog({ open, onClose, onSubmit, defaultVal
         <Label htmlFor="veranstalter">{labelFor('veranstalter')} <span className="text-destructive" aria-hidden="true">*</span></Label>
         <Input
           id="veranstalter"
-          placeholder="z. B. Bildungswerk Nord"
+          placeholder=""
           value={fields.veranstalter ?? ''}
           onChange={e => setFields(f => ({ ...f, veranstalter: e.target.value }))}
           required
@@ -445,7 +441,7 @@ export function FortbildungsantraegeDialog({ open, onClose, onSubmit, defaultVal
         <Label htmlFor="ort">{labelFor('ort')} <span className="text-destructive" aria-hidden="true">*</span></Label>
         <Input
           id="ort"
-          placeholder="z. B. Hamburg oder online"
+          placeholder=""
           value={fields.ort ?? ''}
           onChange={e => setFields(f => ({ ...f, ort: e.target.value }))}
           required
@@ -460,7 +456,7 @@ export function FortbildungsantraegeDialog({ open, onClose, onSubmit, defaultVal
         <Label htmlFor="zielgruppe">{labelFor('zielgruppe')}</Label>
         <Input
           id="zielgruppe"
-          placeholder="z. B. Fachkräfte"
+          placeholder=""
           value={fields.zielgruppe ?? ''}
           onChange={e => setFields(f => ({ ...f, zielgruppe: e.target.value }))}
         />
@@ -471,7 +467,7 @@ export function FortbildungsantraegeDialog({ open, onClose, onSubmit, defaultVal
         <Label htmlFor="beginn">{labelFor('beginn')} <span className="text-destructive" aria-hidden="true">*</span></Label>
         <DatePicker
           id="beginn"
-          placeholder="Wann beginnt die Fortbildung?"
+          placeholder=""
           mode="datetime"
           value={fields.beginn ?? null}
           onChange={v => setFields(f => ({ ...f, beginn: v ?? undefined }))}
@@ -487,7 +483,7 @@ export function FortbildungsantraegeDialog({ open, onClose, onSubmit, defaultVal
         <Label htmlFor="ende">{labelFor('ende')} <span className="text-destructive" aria-hidden="true">*</span></Label>
         <DatePicker
           id="ende"
-          placeholder="Wann endet sie?"
+          placeholder=""
           mode="datetime"
           value={fields.ende ?? null}
           onChange={v => setFields(f => ({ ...f, ende: v ?? undefined }))}
@@ -507,7 +503,7 @@ export function FortbildungsantraegeDialog({ open, onClose, onSubmit, defaultVal
           inputMode="decimal"
           step="any"
           {...numberInputProps(formEnhancements, 'arbeitsbefreiung_tage')}
-          placeholder="z. B. 2"
+          placeholder=""
           value={fields.arbeitsbefreiung_tage !== undefined ? fields.arbeitsbefreiung_tage : (computedValues['arbeitsbefreiung_tage'] ?? '')}
           onChange={e => setFields(f => ({ ...f, arbeitsbefreiung_tage: clampNumberValue(formEnhancements, 'arbeitsbefreiung_tage', e.target.value) }))}
         />
@@ -522,7 +518,7 @@ export function FortbildungsantraegeDialog({ open, onClose, onSubmit, defaultVal
           inputMode="decimal"
           step="any"
           {...numberInputProps(formEnhancements, 'arbeitsbefreiung_stunden')}
-          placeholder="z. B. 16"
+          placeholder=""
           value={fields.arbeitsbefreiung_stunden !== undefined ? fields.arbeitsbefreiung_stunden : (computedValues['arbeitsbefreiung_stunden'] ?? '')}
           onChange={e => setFields(f => ({ ...f, arbeitsbefreiung_stunden: clampNumberValue(formEnhancements, 'arbeitsbefreiung_stunden', e.target.value) }))}
         />
@@ -537,7 +533,7 @@ export function FortbildungsantraegeDialog({ open, onClose, onSubmit, defaultVal
           inputMode="decimal"
           step="any"
           {...numberInputProps(formEnhancements, 'kosten_unterkunft_verpflegung')}
-          placeholder="z. B. 180"
+          placeholder=""
           value={fields.kosten_unterkunft_verpflegung !== undefined ? fields.kosten_unterkunft_verpflegung : (computedValues['kosten_unterkunft_verpflegung'] ?? '')}
           onChange={e => setFields(f => ({ ...f, kosten_unterkunft_verpflegung: clampNumberValue(formEnhancements, 'kosten_unterkunft_verpflegung', e.target.value) }))}
         />
@@ -552,7 +548,7 @@ export function FortbildungsantraegeDialog({ open, onClose, onSubmit, defaultVal
           inputMode="decimal"
           step="any"
           {...numberInputProps(formEnhancements, 'kursgebuehren')}
-          placeholder="z. B. 450"
+          placeholder=""
           value={fields.kursgebuehren !== undefined ? fields.kursgebuehren : (computedValues['kursgebuehren'] ?? '')}
           onChange={e => setFields(f => ({ ...f, kursgebuehren: clampNumberValue(formEnhancements, 'kursgebuehren', e.target.value) }))}
         />
@@ -567,7 +563,7 @@ export function FortbildungsantraegeDialog({ open, onClose, onSubmit, defaultVal
           inputMode="decimal"
           step="any"
           {...numberInputProps(formEnhancements, 'fahrtkosten')}
-          placeholder="z. B. 60"
+          placeholder=""
           value={fields.fahrtkosten !== undefined ? fields.fahrtkosten : (computedValues['fahrtkosten'] ?? '')}
           onChange={e => setFields(f => ({ ...f, fahrtkosten: clampNumberValue(formEnhancements, 'fahrtkosten', e.target.value) }))}
         />
@@ -582,7 +578,7 @@ export function FortbildungsantraegeDialog({ open, onClose, onSubmit, defaultVal
           inputMode="decimal"
           step="any"
           {...numberInputProps(formEnhancements, 'gesamtkosten')}
-          placeholder="z. B. 690"
+          placeholder=""
           value={fields.gesamtkosten !== undefined ? fields.gesamtkosten : (computedValues['gesamtkosten'] ?? '')}
           onChange={e => setFields(f => ({ ...f, gesamtkosten: clampNumberValue(formEnhancements, 'gesamtkosten', e.target.value) }))}
         />
@@ -668,7 +664,7 @@ export function FortbildungsantraegeDialog({ open, onClose, onSubmit, defaultVal
           id="ausschreibung_link"
           type="url"
           inputMode="url"
-          placeholder="z. B. https://beispiel.de"
+          placeholder=""
           value={fields.ausschreibung_link ?? ''}
           onChange={e => setFields(f => ({ ...f, ausschreibung_link: e.target.value }))}
         />
@@ -679,7 +675,7 @@ export function FortbildungsantraegeDialog({ open, onClose, onSubmit, defaultVal
         <Label htmlFor="leitungskraft">{labelFor('leitungskraft')} <span className="text-destructive" aria-hidden="true">*</span></Label>
         <Combobox
           id="leitungskraft"
-          placeholder="Welche Leitungskraft?"
+          placeholder=""
           items={personenListAll.map(r => ({
             id: r.record_id,
             label: displayNameOf('personen', r.fields as Record<string, unknown>) || r.record_id,
@@ -699,7 +695,7 @@ export function FortbildungsantraegeDialog({ open, onClose, onSubmit, defaultVal
         <Label htmlFor="weitere_leitungskraefte">{labelFor('weitere_leitungskraefte')}</Label>
         <MultiCombobox
           id="weitere_leitungskraefte"
-          placeholder="Welche weiteren Personen?"
+          placeholder=""
           items={personenListAll.map(r => ({
             id: r.record_id,
             label: displayNameOf('personen', r.fields as Record<string, unknown>) || r.record_id,
@@ -714,24 +710,60 @@ export function FortbildungsantraegeDialog({ open, onClose, onSubmit, defaultVal
     'status': (
       <div key="status" className="space-y-1.5">
         <Label htmlFor="status">{labelFor('status')} <span className="text-destructive" aria-hidden="true">*</span></Label>
-        <Select
-          value={lookupKey(fields.status) ?? ''}
-          onValueChange={v => setFields(f => ({ ...f, status: v === 'none' ? undefined : v as any }))}
-        >
-          <SelectTrigger id="status" className="max-sm:h-11"><SelectValue placeholder="Wie ist der Stand?" /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="none">—</SelectItem>
-            <SelectItem value="antrag_gestellt">{lookupLabel('fortbildungsantraege', 'status', 'antrag_gestellt') ?? 'Antrag gestellt'}</SelectItem>
-            <SelectItem value="stellungnahme">{lookupLabel('fortbildungsantraege', 'status', 'stellungnahme') ?? 'Stellungnahme Vorgesetzte/r'}</SelectItem>
-            <SelectItem value="abstimmung">{lookupLabel('fortbildungsantraege', 'status', 'abstimmung') ?? 'Abstimmung Leitungskräfte'}</SelectItem>
-            <SelectItem value="ueberarbeitung">{lookupLabel('fortbildungsantraege', 'status', 'ueberarbeitung') ?? 'Überarbeitung'}</SelectItem>
-            <SelectItem value="genehmigt">{lookupLabel('fortbildungsantraege', 'status', 'genehmigt') ?? 'Genehmigt'}</SelectItem>
-            <SelectItem value="abgelehnt">{lookupLabel('fortbildungsantraege', 'status', 'abgelehnt') ?? 'Abgelehnt'}</SelectItem>
-            <SelectItem value="abrechnung">{lookupLabel('fortbildungsantraege', 'status', 'abrechnung') ?? 'Abrechnung'}</SelectItem>
-            <SelectItem value="zahlung_offen">{lookupLabel('fortbildungsantraege', 'status', 'zahlung_offen') ?? 'Zahlung offen'}</SelectItem>
-            <SelectItem value="abgeschlossen">{lookupLabel('fortbildungsantraege', 'status', 'abgeschlossen') ?? 'Abgeschlossen'}</SelectItem>
-          </SelectContent>
-        </Select>
+        <div role="radiogroup" className="flex flex-wrap gap-1.5">
+          <button
+            type="button"
+            role="radio"
+            aria-checked={lookupKey(fields.status) === 'beantragt'}
+            onClick={() => setFields(f => ({ ...f, status: (lookupKey(f.status) === 'beantragt' ? undefined : 'beantragt') as any }))}
+            className={`inline-flex items-center justify-center min-h-9 max-sm:min-h-11 max-sm:px-4 rounded-full border px-3 py-1.5 text-sm font-medium transition-colors ${
+              lookupKey(fields.status) === 'beantragt'
+                ? 'bg-foreground text-background border-foreground'
+                : 'bg-background text-foreground border-input hover:bg-accent'
+            }`}
+          >
+            {lookupLabel('fortbildungsantraege', 'status', 'beantragt') ?? 'Beantragt'}
+          </button>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={lookupKey(fields.status) === 'genehmigt'}
+            onClick={() => setFields(f => ({ ...f, status: (lookupKey(f.status) === 'genehmigt' ? undefined : 'genehmigt') as any }))}
+            className={`inline-flex items-center justify-center min-h-9 max-sm:min-h-11 max-sm:px-4 rounded-full border px-3 py-1.5 text-sm font-medium transition-colors ${
+              lookupKey(fields.status) === 'genehmigt'
+                ? 'bg-foreground text-background border-foreground'
+                : 'bg-background text-foreground border-input hover:bg-accent'
+            }`}
+          >
+            {lookupLabel('fortbildungsantraege', 'status', 'genehmigt') ?? 'Genehmigt'}
+          </button>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={lookupKey(fields.status) === 'abgewiesen'}
+            onClick={() => setFields(f => ({ ...f, status: (lookupKey(f.status) === 'abgewiesen' ? undefined : 'abgewiesen') as any }))}
+            className={`inline-flex items-center justify-center min-h-9 max-sm:min-h-11 max-sm:px-4 rounded-full border px-3 py-1.5 text-sm font-medium transition-colors ${
+              lookupKey(fields.status) === 'abgewiesen'
+                ? 'bg-foreground text-background border-foreground'
+                : 'bg-background text-foreground border-input hover:bg-accent'
+            }`}
+          >
+            {lookupLabel('fortbildungsantraege', 'status', 'abgewiesen') ?? 'Abgewiesen'}
+          </button>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={lookupKey(fields.status) === 'abgeschlossen'}
+            onClick={() => setFields(f => ({ ...f, status: (lookupKey(f.status) === 'abgeschlossen' ? undefined : 'abgeschlossen') as any }))}
+            className={`inline-flex items-center justify-center min-h-9 max-sm:min-h-11 max-sm:px-4 rounded-full border px-3 py-1.5 text-sm font-medium transition-colors ${
+              lookupKey(fields.status) === 'abgeschlossen'
+                ? 'bg-foreground text-background border-foreground'
+                : 'bg-background text-foreground border-input hover:bg-accent'
+            }`}
+          >
+            {lookupLabel('fortbildungsantraege', 'status', 'abgeschlossen') ?? 'Abgeschlossen'}
+          </button>
+        </div>
         {showErrors && !fields.status && (
           <p className="text-xs text-destructive mt-1" role="alert">{requiredMessage('fortbildungsantraege', 'status')}</p>
         )}
@@ -838,7 +870,7 @@ export function FortbildungsantraegeDialog({ open, onClose, onSubmit, defaultVal
           inputMode="decimal"
           step="any"
           {...numberInputProps(formEnhancements, 'fortbildungstage')}
-          placeholder="z. B. 2"
+          placeholder=""
           value={fields.fortbildungstage !== undefined ? fields.fortbildungstage : (computedValues['fortbildungstage'] ?? '')}
           onChange={e => setFields(f => ({ ...f, fortbildungstage: clampNumberValue(formEnhancements, 'fortbildungstage', e.target.value) }))}
         />
@@ -853,7 +885,7 @@ export function FortbildungsantraegeDialog({ open, onClose, onSubmit, defaultVal
           inputMode="decimal"
           step="any"
           {...numberInputProps(formEnhancements, 'fortbildungsstunden')}
-          placeholder="z. B. 16"
+          placeholder=""
           value={fields.fortbildungsstunden !== undefined ? fields.fortbildungsstunden : (computedValues['fortbildungsstunden'] ?? '')}
           onChange={e => setFields(f => ({ ...f, fortbildungsstunden: clampNumberValue(formEnhancements, 'fortbildungsstunden', e.target.value) }))}
         />
@@ -868,7 +900,7 @@ export function FortbildungsantraegeDialog({ open, onClose, onSubmit, defaultVal
           inputMode="decimal"
           step="any"
           {...numberInputProps(formEnhancements, 'dienstbefreiung_tage')}
-          placeholder="z. B. 2"
+          placeholder=""
           value={fields.dienstbefreiung_tage !== undefined ? fields.dienstbefreiung_tage : (computedValues['dienstbefreiung_tage'] ?? '')}
           onChange={e => setFields(f => ({ ...f, dienstbefreiung_tage: clampNumberValue(formEnhancements, 'dienstbefreiung_tage', e.target.value) }))}
         />
@@ -883,7 +915,7 @@ export function FortbildungsantraegeDialog({ open, onClose, onSubmit, defaultVal
           inputMode="decimal"
           step="any"
           {...numberInputProps(formEnhancements, 'dienstbefreiung_stunden')}
-          placeholder="z. B. 16"
+          placeholder=""
           value={fields.dienstbefreiung_stunden !== undefined ? fields.dienstbefreiung_stunden : (computedValues['dienstbefreiung_stunden'] ?? '')}
           onChange={e => setFields(f => ({ ...f, dienstbefreiung_stunden: clampNumberValue(formEnhancements, 'dienstbefreiung_stunden', e.target.value) }))}
         />
@@ -898,7 +930,7 @@ export function FortbildungsantraegeDialog({ open, onClose, onSubmit, defaultVal
           inputMode="decimal"
           step="any"
           {...numberInputProps(formEnhancements, 'kostenuebernahme')}
-          placeholder="z. B. 500"
+          placeholder=""
           value={fields.kostenuebernahme !== undefined ? fields.kostenuebernahme : (computedValues['kostenuebernahme'] ?? '')}
           onChange={e => setFields(f => ({ ...f, kostenuebernahme: clampNumberValue(formEnhancements, 'kostenuebernahme', e.target.value) }))}
         />
@@ -913,7 +945,7 @@ export function FortbildungsantraegeDialog({ open, onClose, onSubmit, defaultVal
           inputMode="decimal"
           step="any"
           {...numberInputProps(formEnhancements, 'eigenanteil')}
-          placeholder="z. B. 190"
+          placeholder=""
           value={fields.eigenanteil !== undefined ? fields.eigenanteil : (computedValues['eigenanteil'] ?? '')}
           onChange={e => setFields(f => ({ ...f, eigenanteil: clampNumberValue(formEnhancements, 'eigenanteil', e.target.value) }))}
         />
@@ -928,7 +960,7 @@ export function FortbildungsantraegeDialog({ open, onClose, onSubmit, defaultVal
           inputMode="decimal"
           step="any"
           {...numberInputProps(formEnhancements, 'restanspruch_tage')}
-          placeholder="z. B. 3"
+          placeholder=""
           value={fields.restanspruch_tage !== undefined ? fields.restanspruch_tage : (computedValues['restanspruch_tage'] ?? '')}
           onChange={e => setFields(f => ({ ...f, restanspruch_tage: clampNumberValue(formEnhancements, 'restanspruch_tage', e.target.value) }))}
         />
@@ -939,7 +971,7 @@ export function FortbildungsantraegeDialog({ open, onClose, onSubmit, defaultVal
         <Label htmlFor="beginn_zeitraum">{labelFor('beginn_zeitraum')}</Label>
         <DatePicker
           id="beginn_zeitraum"
-          placeholder="Wann startet der Zeitraum?"
+          placeholder=""
           mode="date"
           value={fields.beginn_zeitraum ?? null}
           onChange={v => setFields(f => ({ ...f, beginn_zeitraum: v ?? undefined }))}
@@ -951,7 +983,7 @@ export function FortbildungsantraegeDialog({ open, onClose, onSubmit, defaultVal
         <Label htmlFor="bemerkung">{labelFor('bemerkung')}</Label>
         <Textarea
           id="bemerkung"
-          placeholder="Anmerkungen zum Antrag"
+          placeholder=""
           value={fields.bemerkung ?? ''}
           onChange={e => setFields(f => ({ ...f, bemerkung: e.target.value }))}
           rows={3}
@@ -963,7 +995,7 @@ export function FortbildungsantraegeDialog({ open, onClose, onSubmit, defaultVal
         <Label htmlFor="genehmigt_am">{labelFor('genehmigt_am')}</Label>
         <DatePicker
           id="genehmigt_am"
-          placeholder="Wann wurde genehmigt?"
+          placeholder=""
           mode="date"
           value={fields.genehmigt_am ?? null}
           onChange={v => setFields(f => ({ ...f, genehmigt_am: v ?? undefined }))}
@@ -992,7 +1024,7 @@ export function FortbildungsantraegeDialog({ open, onClose, onSubmit, defaultVal
           inputMode="decimal"
           step="any"
           {...numberInputProps(formEnhancements, 'tatsaechliche_kosten')}
-          placeholder="z. B. 700"
+          placeholder=""
           value={fields.tatsaechliche_kosten !== undefined ? fields.tatsaechliche_kosten : (computedValues['tatsaechliche_kosten'] ?? '')}
           onChange={e => setFields(f => ({ ...f, tatsaechliche_kosten: clampNumberValue(formEnhancements, 'tatsaechliche_kosten', e.target.value) }))}
         />
@@ -1003,7 +1035,7 @@ export function FortbildungsantraegeDialog({ open, onClose, onSubmit, defaultVal
         <Label htmlFor="abrechnung_datum">{labelFor('abrechnung_datum')}</Label>
         <DatePicker
           id="abrechnung_datum"
-          placeholder="Wann wurde abgerechnet?"
+          placeholder=""
           mode="date"
           value={fields.abrechnung_datum ?? null}
           onChange={v => setFields(f => ({ ...f, abrechnung_datum: v ?? undefined }))}
@@ -1015,7 +1047,7 @@ export function FortbildungsantraegeDialog({ open, onClose, onSubmit, defaultVal
         <Label htmlFor="abrechnung_bemerkung">{labelFor('abrechnung_bemerkung')}</Label>
         <Textarea
           id="abrechnung_bemerkung"
-          placeholder="Anmerkungen zur Abrechnung"
+          placeholder=""
           value={fields.abrechnung_bemerkung ?? ''}
           onChange={e => setFields(f => ({ ...f, abrechnung_bemerkung: e.target.value }))}
           rows={3}
@@ -1077,7 +1109,7 @@ export function FortbildungsantraegeDialog({ open, onClose, onSubmit, defaultVal
           inputMode="decimal"
           step="any"
           {...numberInputProps(formEnhancements, 'zahlungsbetrag')}
-          placeholder="z. B. 190"
+          placeholder=""
           value={fields.zahlungsbetrag !== undefined ? fields.zahlungsbetrag : (computedValues['zahlungsbetrag'] ?? '')}
           onChange={e => setFields(f => ({ ...f, zahlungsbetrag: clampNumberValue(formEnhancements, 'zahlungsbetrag', e.target.value) }))}
         />
@@ -1101,7 +1133,7 @@ export function FortbildungsantraegeDialog({ open, onClose, onSubmit, defaultVal
         <Label htmlFor="zahlungseingang_datum">{labelFor('zahlungseingang_datum')}</Label>
         <DatePicker
           id="zahlungseingang_datum"
-          placeholder="Wann kam die Zahlung?"
+          placeholder=""
           mode="date"
           value={fields.zahlungseingang_datum ?? null}
           onChange={v => setFields(f => ({ ...f, zahlungseingang_datum: v ?? undefined }))}
@@ -1113,7 +1145,7 @@ export function FortbildungsantraegeDialog({ open, onClose, onSubmit, defaultVal
         <Label htmlFor="abschluss_datum">{labelFor('abschluss_datum')}</Label>
         <DatePicker
           id="abschluss_datum"
-          placeholder="Wann abgeschlossen?"
+          placeholder=""
           mode="date"
           value={fields.abschluss_datum ?? null}
           onChange={v => setFields(f => ({ ...f, abschluss_datum: v ?? undefined }))}
@@ -1270,7 +1302,7 @@ export function FortbildungsantraegeDialog({ open, onClose, onSubmit, defaultVal
                 ${scanning
                   ? 'border-primary/40 bg-primary/5'
                   : scanSuccess
-                    ? 'border-green-500/40 bg-green-50/50 dark:bg-green-950/20'
+                    ? 'border-green-500/40 bg-green-50/50'
                     : dragOver
                       ? 'border-primary bg-primary/10 scale-[1.01]'
                       : 'border-muted-foreground/25 hover:border-primary/50 hover:bg-muted/50'
@@ -1289,11 +1321,11 @@ export function FortbildungsantraegeDialog({ open, onClose, onSubmit, defaultVal
                 </div>
               ) : scanSuccess ? (
                 <div className="flex flex-col items-center justify-center py-8 gap-3">
-                  <div className="h-14 w-14 rounded-full bg-green-100 dark:bg-green-900/30 flex items-center justify-center">
-                    <IconCircleCheck className="h-7 w-7 text-green-600 dark:text-green-400" />
+                  <div className="h-14 w-14 rounded-full bg-green-100 flex items-center justify-center">
+                    <IconCircleCheck className="h-7 w-7 text-green-600" />
                   </div>
                   <div className="text-center">
-                    <p className="text-sm font-medium text-green-700 dark:text-green-400">{t('scan_success')}</p>
+                    <p className="text-sm font-medium text-green-700">{t('scan_success')}</p>
                     <p className="text-xs text-muted-foreground mt-0.5">{t('scan_success_sub')}</p>
                   </div>
                 </div>
@@ -1546,7 +1578,6 @@ export function FortbildungsantraegeDialog({ open, onClose, onSubmit, defaultVal
         defaultValues={createPersonenInitial
           ? ({ vorname: createPersonenInitial } as any)
           : undefined}
-        standorteList={[]}
       />
     )}
     </>

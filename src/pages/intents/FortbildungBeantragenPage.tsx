@@ -2,7 +2,7 @@
  * Fortbildung beantragen — 8-Schritt-Wizard.
  * Steps: 1) Antragsteller/in → 2) Veranstaltung → 3) Beginn & Ende → 4) Arbeitsbefreiung → 5) Kosten
  *        → 6) Ausschreibung → 7) Leitungskraft → 8) Prüfen & absenden.
- * Reads: personen. Writes: fortbildungsantraege (status = antrag_gestellt).
+ * Reads: personen. Writes: fortbildungsantraege (status = beantragt).
  * Composes: IntentWizardShell, EntitySelectStep, Bound, StepNav, SummaryStep, SuccessStep.
  */
 import { useState } from 'react';

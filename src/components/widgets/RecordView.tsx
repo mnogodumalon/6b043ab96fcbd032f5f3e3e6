@@ -428,7 +428,7 @@ function renderFieldValue(value: unknown, format: RecordFieldFormat, empty: stri
       : String(value);
     return (
       <div>
-        <span className="inline-flex items-center bg-secondary border border-[#bfdbfe] text-[#2563eb] rounded-[10px] px-2 py-1 text-sm font-medium">
+        <span className="inline-flex items-center bg-secondary border border-info-border text-info rounded-[10px] px-2 py-1 text-sm font-medium">
           {label}
         </span>
       </div>
@@ -491,7 +491,7 @@ export function RecordRelation({ label, name, meta, icon: Icon, href, onClick, c
   const Inner = (
     <div className="flex items-center gap-3 min-w-0">
       {Icon && (
-        <div className="shrink-0 h-10 w-10 rounded-full bg-secondary flex items-center justify-center text-[#2563eb]">
+        <div className="shrink-0 h-10 w-10 rounded-full bg-secondary flex items-center justify-center text-info">
           <Icon size={20} stroke={1.75} />
         </div>
       )}
@@ -921,8 +921,8 @@ export function RecordTimeline({ items, empty = L().timelineEmpty, renderItem, c
         return (
           <li key={it.id ?? idx} className="flex gap-4">
             <div className="shrink-0 flex flex-col items-center">
-              <div className="h-8 w-8 rounded-full bg-secondary flex items-center justify-center text-[#2563eb]">
-                {Icon ? <Icon size={16} stroke={1.75} /> : <span className="h-2 w-2 rounded-full bg-[#2563eb]" />}
+              <div className="h-8 w-8 rounded-full bg-secondary flex items-center justify-center text-info">
+                {Icon ? <Icon size={16} stroke={1.75} /> : <span className="h-2 w-2 rounded-full bg-info" />}
               </div>
               {idx !== items.length - 1 && <div className="flex-1 w-px bg-border mt-1" />}
             </div>

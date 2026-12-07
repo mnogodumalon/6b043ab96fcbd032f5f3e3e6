@@ -13,8 +13,8 @@
  *
  * Facts from the metadata — candidates, NOT decisions:
  *   - standorte: no date pair, no references
- *   - personen: applookups standort→standorte · lookups rolle[leitungskraft|sachbearbeitung]
- *   - fortbildungsantraege: date pairs beginn+ende · applookups antragsteller→personen, leitungskraft→personen, weitere_leitungskraefte→personen · lookups status[antrag_gestellt|stellungnahme|abstimmung|ueberarbeitung|genehmigt|abgelehnt|abrechnung|zahlung_offen|abgeschlossen], genehmigung_vorschlag[ja|nein], kategorie[kategorie_1|kategorie_2|kategorie_3|fachtag], zahlungsart[eigenanteil_anfordern|restbetrag_ueberweisen|keine_zahlung]
+ *   - personen: lookups rolle[leitungskraft|sachbearbeitung|mitarbeiter|sonstiges], standort[ortenau|stuttgart|aschaffenburg|sonstige]
+ *   - fortbildungsantraege: date pairs beginn+ende · applookups antragsteller→personen, leitungskraft→personen, weitere_leitungskraefte→personen · lookups status[beantragt|genehmigt|abgewiesen|abgeschlossen], genehmigung_vorschlag[ja|nein], kategorie[kategorie_1|kategorie_2|kategorie_3|fachtag], zahlungsart[eigenanteil_anfordern|restbetrag_ueberweisen|keine_zahlung]
  *   - rueckmeldungen_der_leitungskraefte: applookups antrag→fortbildungsantraege, leitungskraft→personen · lookups entscheidung[zustimmung|rueckfrage|kommentar]
  */
 import type { EntityKey } from '@/lib/journey/rules';
@@ -47,6 +47,9 @@ export const OCCUPANCY: Partial<Record<EntityKey, OccupancyRule>> = {
 export interface TakenRule {
   entity: EntityKey;
   field: string;
+  /** F1: a taking record in one of these statuses takes nothing (a cancelled booking) */
+  statusField?: string;
+  freeKeys?: string[];
 }
 
 export const TAKEN_BY: Partial<Record<EntityKey, TakenRule>> = {

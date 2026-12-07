@@ -1,7 +1,7 @@
 /**
  * useFortbildungBeantragenFlow — the plumbing of the flow « Fortbildung beantragen », generated from the plan.
  *
- * Writes `fortbildungsantraege`: asks `antragsteller`, `titel`, `veranstalter`, `ort`, `zielgruppe`, `beginn`, `ende`, `arbeitsbefreiung_tage`, `arbeitsbefreiung_stunden`, `kosten_unterkunft_verpflegung`, `kursgebuehren`, `fahrtkosten`, `gesamtkosten`, `ausschreibung`, `ausschreibung_link`, `leitungskraft`, `tatsaechliche_kosten`, `kostenuebernahme`; sets `status` itself.
+ * Writes `fortbildungsantraege`: asks `ort`, `ende`, `titel`, `beginn`, `zielgruppe`, `fahrtkosten`, `gesamtkosten`, `veranstalter`, `antragsteller`, `ausschreibung`, `kursgebuehren`, `leitungskraft`, `kostenuebernahme`, `ausschreibung_link`, `tatsaechliche_kosten`, `arbeitsbefreiung_tage`, `arbeitsbefreiung_stunden`, `kosten_unterkunft_verpflegung`.
  * The hook OWNS: the form(s) with exactly these fields and the plan's required
  * ingredients, one record search per picked field (columns and filter from
  * the plan), and the submit plan with its fixed and derived values. A page
@@ -16,28 +16,28 @@
  *   messages  the sentence for an empty required field, per field
  *
  *   const flow = useFortbildungBeantragenFlow({
- *     steps: { antragsteller: 1, leitungskraft: 2, titel: 3, veranstalter: 3, ort: 3, zielgruppe: 3, beginn: 3, ende: 3, arbeitsbefreiung_tage: 3, arbeitsbefreiung_stunden: 3, kosten_unterkunft_verpflegung: 3, kursgebuehren: 3, fahrtkosten: 3, gesamtkosten: 3, ausschreibung: 3, ausschreibung_link: 3, tatsaechliche_kosten: 3, kostenuebernahme: 3 },
+ *     steps: { antragsteller: 1, leitungskraft: 2, ort: 3, ende: 3, titel: 3, beginn: 3, zielgruppe: 3, fahrtkosten: 3, gesamtkosten: 3, veranstalter: 3, ausschreibung: 3, kursgebuehren: 3, kostenuebernahme: 3, ausschreibung_link: 3, tatsaechliche_kosten: 3, arbeitsbefreiung_tage: 3, arbeitsbefreiung_stunden: 3, kosten_unterkunft_verpflegung: 3 },
  *     items: { antragsteller: r => ({ id: r.id, title: fieldText(r, 'vorname') }) },
  *   });
  *   <IntentWizardShell forms={flow.forms} draftKey={flow.draftKey} …>
  *     <EntitySelectStep {...flow.picks.antragsteller.select} {...flow.pick('antragsteller')} />
  *     <EntitySelectStep {...flow.picks.leitungskraft.select} {...flow.pick('leitungskraft')} />
- *     <Bound form={flow.forms.fortbildungsantraege} name="titel" />
- *     <Bound form={flow.forms.fortbildungsantraege} name="veranstalter" />
  *     <Bound form={flow.forms.fortbildungsantraege} name="ort" />
- *     <Bound form={flow.forms.fortbildungsantraege} name="zielgruppe" />
- *     <Bound form={flow.forms.fortbildungsantraege} name="beginn" />
  *     <Bound form={flow.forms.fortbildungsantraege} name="ende" />
+ *     <Bound form={flow.forms.fortbildungsantraege} name="titel" />
+ *     <Bound form={flow.forms.fortbildungsantraege} name="beginn" />
+ *     <Bound form={flow.forms.fortbildungsantraege} name="zielgruppe" />
+ *     <Bound form={flow.forms.fortbildungsantraege} name="fahrtkosten" />
+ *     <Bound form={flow.forms.fortbildungsantraege} name="gesamtkosten" />
+ *     <Bound form={flow.forms.fortbildungsantraege} name="veranstalter" />
+ *     <Bound form={flow.forms.fortbildungsantraege} name="ausschreibung" />
+ *     <Bound form={flow.forms.fortbildungsantraege} name="kursgebuehren" />
+ *     <Bound form={flow.forms.fortbildungsantraege} name="kostenuebernahme" />
+ *     <Bound form={flow.forms.fortbildungsantraege} name="ausschreibung_link" />
+ *     <Bound form={flow.forms.fortbildungsantraege} name="tatsaechliche_kosten" />
  *     <Bound form={flow.forms.fortbildungsantraege} name="arbeitsbefreiung_tage" />
  *     <Bound form={flow.forms.fortbildungsantraege} name="arbeitsbefreiung_stunden" />
  *     <Bound form={flow.forms.fortbildungsantraege} name="kosten_unterkunft_verpflegung" />
- *     <Bound form={flow.forms.fortbildungsantraege} name="kursgebuehren" />
- *     <Bound form={flow.forms.fortbildungsantraege} name="fahrtkosten" />
- *     <Bound form={flow.forms.fortbildungsantraege} name="gesamtkosten" />
- *     <Bound form={flow.forms.fortbildungsantraege} name="ausschreibung" />
- *     <Bound form={flow.forms.fortbildungsantraege} name="ausschreibung_link" />
- *     <Bound form={flow.forms.fortbildungsantraege} name="tatsaechliche_kosten" />
- *     <Bound form={flow.forms.fortbildungsantraege} name="kostenuebernahme" />
  *     <StepNav onNext={() => flow.validateStep(n)} />
  *     {!flow.submit.done && <SummaryStep forms={flow.formList} submit={flow.submit} />}
  *     {flow.submit.result && <SuccessStep result={flow.submit.result} forms={flow.formList} submit={flow.submit} />}
@@ -50,8 +50,9 @@ import { syncDoorsAfterWrite } from '@/lib/publicDoors';
 import {
   useStepForm, useJourneySubmit, useRecordSearch,
   fieldText, fieldLookup, fieldLookups, fieldNumber, fieldDate, fieldRef,
-  todayIso, nowIso, isEmptyValue, policyFixedValue, withPickPolicy, usePolicyVersion,  type StepForm, type JourneyRecord, type RefContext, type SelectItemLike, type FormValues, type PlanStep, type SummaryItem,} from '@/lib/journey';
+  todayIso, nowIso, isEmptyValue, policyFixedValue, withPickPolicy, usePolicyVersion,  type StepForm, type JourneyRecord, type RefContext, type SelectItemLike, type FormValues, type PlanStep, type PlanContext,} from '@/lib/journey';
 import { servicePort } from '@/services/journeyPort';
+import { readOnly } from '@/lib/journey/port';
 import { pickHint, whereSentence, type PickWhere } from '@/lib/journey/policy';
 import { labelOf, optionsOf, type EntityKey } from '@/lib/journey/rules';
 import { entityLabel } from '@/lib/journey/rules';
@@ -81,9 +82,15 @@ export interface FortbildungBeantragenFlowOptions {
     antragsteller?: (record: JourneyRecord) => boolean;
     leitungskraft?: (record: JourneyRecord) => boolean;
   };
+  /** The plan's checks BEFORE the write (custom-block spec, step 2: they had no way into the send — the page may
+   *  not call useJourneySubmit next to its hook): fresh reads, the sentence that refuses, or null. */
+  check?: (ctx: PlanContext) => Promise<string | null | undefined> | string | null | undefined;
 }
 
 const DEFAULT_STEPS: Record<string, number> = {"antragsteller": 1, "arbeitsbefreiung_stunden": 3, "arbeitsbefreiung_tage": 3, "ausschreibung": 3, "ausschreibung_link": 3, "beginn": 3, "ende": 3, "fahrtkosten": 3, "gesamtkosten": 3, "kosten_unterkunft_verpflegung": 3, "kostenuebernahme": 3, "kursgebuehren": 3, "leitungskraft": 2, "ort": 3, "tatsaechliche_kosten": 3, "titel": 3, "veranstalter": 3, "zielgruppe": 3};
+/** The door a page of this flow reads through — one stable object, no write on it. */
+const flowReadPort = readOnly(servicePort);
+
 export const FORTBILDUNGBEANTRAGEN_REVIEW_STEP = 4;
 
 function fromPick<T>(pick: { recordOf(id: string): JourneyRecord | undefined }, form: StepForm, field: string, read: (r: JourneyRecord) => T): T | undefined {
@@ -116,10 +123,10 @@ function hasValues(form: StepForm): boolean {
 export function useFortbildungBeantragenFlow(options: FortbildungBeantragenFlowOptions = {}) {
   const steps = { ...DEFAULT_STEPS, ...(options.steps ?? {}) } as Record<string, number>;
   const fortbildungsantraege = useStepForm('fortbildungsantraege', {
-    fields: ["antragsteller", "titel", "veranstalter", "ort", "zielgruppe", "beginn", "ende", "arbeitsbefreiung_tage", "arbeitsbefreiung_stunden", "kosten_unterkunft_verpflegung", "kursgebuehren", "fahrtkosten", "gesamtkosten", "ausschreibung", "ausschreibung_link", "leitungskraft", "tatsaechliche_kosten", "kostenuebernahme"],
-    steps: only(steps, ["antragsteller", "titel", "veranstalter", "ort", "zielgruppe", "beginn", "ende", "arbeitsbefreiung_tage", "arbeitsbefreiung_stunden", "kosten_unterkunft_verpflegung", "kursgebuehren", "fahrtkosten", "gesamtkosten", "ausschreibung", "ausschreibung_link", "leitungskraft", "tatsaechliche_kosten", "kostenuebernahme"]) as Record<string, number>,
-    initial: only(options.initial as FormValues | undefined, ["antragsteller", "titel", "veranstalter", "ort", "zielgruppe", "beginn", "ende", "arbeitsbefreiung_tage", "arbeitsbefreiung_stunden", "kosten_unterkunft_verpflegung", "kursgebuehren", "fahrtkosten", "gesamtkosten", "ausschreibung", "ausschreibung_link", "leitungskraft", "tatsaechliche_kosten", "kostenuebernahme"]),
-    messages: only(options.messages as Record<string, string> | undefined, ["antragsteller", "titel", "veranstalter", "ort", "zielgruppe", "beginn", "ende", "arbeitsbefreiung_tage", "arbeitsbefreiung_stunden", "kosten_unterkunft_verpflegung", "kursgebuehren", "fahrtkosten", "gesamtkosten", "ausschreibung", "ausschreibung_link", "leitungskraft", "tatsaechliche_kosten", "kostenuebernahme"]),
+    fields: ["ort", "ende", "titel", "beginn", "zielgruppe", "fahrtkosten", "gesamtkosten", "veranstalter", "antragsteller", "ausschreibung", "kursgebuehren", "leitungskraft", "kostenuebernahme", "ausschreibung_link", "tatsaechliche_kosten", "arbeitsbefreiung_tage", "arbeitsbefreiung_stunden", "kosten_unterkunft_verpflegung"],
+    steps: only(steps, ["ort", "ende", "titel", "beginn", "zielgruppe", "fahrtkosten", "gesamtkosten", "veranstalter", "antragsteller", "ausschreibung", "kursgebuehren", "leitungskraft", "kostenuebernahme", "ausschreibung_link", "tatsaechliche_kosten", "arbeitsbefreiung_tage", "arbeitsbefreiung_stunden", "kosten_unterkunft_verpflegung"]) as Record<string, number>,
+    initial: only(options.initial as FormValues | undefined, ["ort", "ende", "titel", "beginn", "zielgruppe", "fahrtkosten", "gesamtkosten", "veranstalter", "antragsteller", "ausschreibung", "kursgebuehren", "leitungskraft", "kostenuebernahme", "ausschreibung_link", "tatsaechliche_kosten", "arbeitsbefreiung_tage", "arbeitsbefreiung_stunden", "kosten_unterkunft_verpflegung"]),
+    messages: only(options.messages as Record<string, string> | undefined, ["ort", "ende", "titel", "beginn", "zielgruppe", "fahrtkosten", "gesamtkosten", "veranstalter", "antragsteller", "ausschreibung", "kursgebuehren", "leitungskraft", "kostenuebernahme", "ausschreibung_link", "tatsaechliche_kosten", "arbeitsbefreiung_tage", "arbeitsbefreiung_stunden", "kosten_unterkunft_verpflegung"]),
   });
   const forms: FortbildungBeantragenForms = { fortbildungsantraege };
   // the editor of a list is not a record of its own: the review and the success
@@ -132,13 +139,15 @@ export function useFortbildungBeantragenFlow(options: FortbildungBeantragenFlowO
   const searches = {
     antragsteller: useRecordSearch(servicePort, 'personen', withPickPolicy('antragsteller', {
       searchFields: ["vorname", "nachname"] as never,
-      where: options.where?.antragsteller,
+      filter: "r.v_rolle == 'leitungskraft'",
+      where: (r: JourneyRecord) => ((fieldLookup(r, "rolle")?.key ?? null) === "leitungskraft") && (options.where?.antragsteller?.(r) ?? true),
       toItem: options.items?.antragsteller as never,
       claim: 'fortbildungsantraege.antragsteller',
     })),
     leitungskraft: useRecordSearch(servicePort, 'personen', withPickPolicy('leitungskraft', {
       searchFields: ["vorname", "nachname"] as never,
-      where: options.where?.leitungskraft,
+      filter: "r.v_rolle == 'leitungskraft'",
+      where: (r: JourneyRecord) => ((fieldLookup(r, "rolle")?.key ?? null) === "leitungskraft") && (options.where?.leitungskraft?.(r) ?? true),
       toItem: options.items?.leitungskraft as never,
       claim: 'fortbildungsantraege.leitungskraft',
     })),
@@ -151,12 +160,6 @@ export function useFortbildungBeantragenFlow(options: FortbildungBeantragenFlowO
   const hintFor = (key: string, entity: EntityKey, planned: PickWhere | null) => pickHint(key, planned,
     w => whereSentence(w, f => labelOf(entity, f), (f, v) => optionsOf(entity, f).find(o => o.key === String(v))?.label ?? String(v)),
     `#/verwaltung/anwendung?line=intent:fortbildung-beantragen:read:${entity}`);
-  // a fixed value the flow sets itself, as a review row with the link that changes it
-  const setting = (entity: EntityKey, field: string, value: unknown): SummaryItem => ({
-    key: `setting:${entity}.${field}`, label: labelOf(entity, field),
-    value: optionsOf(entity, field).find(o => o.key === String(value))?.label ?? String(value ?? ''),
-    href: `#/verwaltung/anwendung?line=intent:fortbildung-beantragen:write:${entity}.${field}`,
-  });
   // the numbers a choice is made with: how many `rueckmeldungen_der_leitungskraefte` point at each card, per `entscheidung`
   const [tally_antragsteller, setTally_antragsteller] = useState<Record<string, Record<string, number>>>({});
   useEffect(() => {
@@ -198,23 +201,16 @@ export function useFortbildungBeantragenFlow(options: FortbildungBeantragenFlowO
     stats: [...optionsOf('rueckmeldungen_der_leitungskraefte', 'entscheidung').slice(0, 3).map(o => ({ label: o.label, value: tally_leitungskraft[it.id]?.[o.key] ?? 0 })), ...(it.stats ?? [])],
   }));
   const picks = {
-    antragsteller: { ...searches.antragsteller, select: { ...searches.antragsteller.select, items: withTally_antragsteller(searches.antragsteller.select.items), create: true as boolean, hint: hintFor('antragsteller', 'personen', null as PickWhere | null) } },
-    leitungskraft: { ...searches.leitungskraft, select: { ...searches.leitungskraft.select, items: withTally_leitungskraft(searches.leitungskraft.select.items), create: true as boolean, hint: hintFor('leitungskraft', 'personen', null as PickWhere | null) } },
+    antragsteller: { ...searches.antragsteller, select: { ...searches.antragsteller.select, items: withTally_antragsteller(searches.antragsteller.select.items), create: true as boolean, hint: hintFor('antragsteller', 'personen', {"conditions": [{"field": "rolle", "op": "eq", "value": "leitungskraft"}], "mode": "all"} as PickWhere | null) } },
+    leitungskraft: { ...searches.leitungskraft, select: { ...searches.leitungskraft.select, items: withTally_leitungskraft(searches.leitungskraft.select.items), create: true as boolean, hint: hintFor('leitungskraft', 'personen', {"conditions": [{"field": "rolle", "op": "eq", "value": "leitungskraft"}], "mode": "all"} as PickWhere | null) } },
   };
 
   const plan: PlanStep[] = [
     {
-      key: 'fortbildungsantraege', entity: 'fortbildungsantraege', form: fortbildungsantraege, label: nounOne('fortbildungsantraege', entityLabel('fortbildungsantraege')), primary: true,
-      values: (): FormValues => ({
-        status: policyFixedValue('fortbildungsantraege', 'status') ?? "antrag_gestellt",
-      }),
-
-      // the review shows what this step sets itself — changeable on „Deine Anwendung“, not here
-      settings: () => [setting('fortbildungsantraege', 'status', policyFixedValue('fortbildungsantraege', 'status') ?? "antrag_gestellt")],
-    },
+      key: 'fortbildungsantraege', entity: 'fortbildungsantraege', form: fortbildungsantraege, label: nounOne('fortbildungsantraege', entityLabel('fortbildungsantraege')), primary: true,    },
   ];
 
-  const submit = useJourneySubmit(servicePort, plan, { draftKey: 'fortbildung-beantragen', onSuccess: (r) => {
+  const submit = useJourneySubmit(servicePort, plan, { draftKey: 'fortbildung-beantragen', ...(options.check ? { check: options.check } : {}), onSuccess: (r) => {
     // EF-51: a created or changed parent record keeps its pair of doors in step (made, closed, reopened)
     for (const [k, rec] of Object.entries(r.records)) {
       const ent = plan.find(s => s.key === k)?.entity;
@@ -242,22 +238,22 @@ export function useFortbildungBeantragenFlow(options: FortbildungBeantragenFlowO
       if (kind === 'bool') return raw === 'true' || raw === '1' || raw === 'ja';
       return raw;
     };
-    { const v = linkedParams.get('titel'); if (v !== null && isEmptyValue(fortbildungsantraege.get('titel'))) (fortbildungsantraege.set as (k: string, v: unknown) => void)('titel', coerce(fortbildungsantraege, 'titel', v)); }
-    { const v = linkedParams.get('veranstalter'); if (v !== null && isEmptyValue(fortbildungsantraege.get('veranstalter'))) (fortbildungsantraege.set as (k: string, v: unknown) => void)('veranstalter', coerce(fortbildungsantraege, 'veranstalter', v)); }
     { const v = linkedParams.get('ort'); if (v !== null && isEmptyValue(fortbildungsantraege.get('ort'))) (fortbildungsantraege.set as (k: string, v: unknown) => void)('ort', coerce(fortbildungsantraege, 'ort', v)); }
-    { const v = linkedParams.get('zielgruppe'); if (v !== null && isEmptyValue(fortbildungsantraege.get('zielgruppe'))) (fortbildungsantraege.set as (k: string, v: unknown) => void)('zielgruppe', coerce(fortbildungsantraege, 'zielgruppe', v)); }
-    { const v = linkedParams.get('beginn'); if (v !== null && isEmptyValue(fortbildungsantraege.get('beginn'))) (fortbildungsantraege.set as (k: string, v: unknown) => void)('beginn', coerce(fortbildungsantraege, 'beginn', v)); }
     { const v = linkedParams.get('ende'); if (v !== null && isEmptyValue(fortbildungsantraege.get('ende'))) (fortbildungsantraege.set as (k: string, v: unknown) => void)('ende', coerce(fortbildungsantraege, 'ende', v)); }
+    { const v = linkedParams.get('titel'); if (v !== null && isEmptyValue(fortbildungsantraege.get('titel'))) (fortbildungsantraege.set as (k: string, v: unknown) => void)('titel', coerce(fortbildungsantraege, 'titel', v)); }
+    { const v = linkedParams.get('beginn'); if (v !== null && isEmptyValue(fortbildungsantraege.get('beginn'))) (fortbildungsantraege.set as (k: string, v: unknown) => void)('beginn', coerce(fortbildungsantraege, 'beginn', v)); }
+    { const v = linkedParams.get('zielgruppe'); if (v !== null && isEmptyValue(fortbildungsantraege.get('zielgruppe'))) (fortbildungsantraege.set as (k: string, v: unknown) => void)('zielgruppe', coerce(fortbildungsantraege, 'zielgruppe', v)); }
+    { const v = linkedParams.get('fahrtkosten'); if (v !== null && isEmptyValue(fortbildungsantraege.get('fahrtkosten'))) (fortbildungsantraege.set as (k: string, v: unknown) => void)('fahrtkosten', coerce(fortbildungsantraege, 'fahrtkosten', v)); }
+    { const v = linkedParams.get('gesamtkosten'); if (v !== null && isEmptyValue(fortbildungsantraege.get('gesamtkosten'))) (fortbildungsantraege.set as (k: string, v: unknown) => void)('gesamtkosten', coerce(fortbildungsantraege, 'gesamtkosten', v)); }
+    { const v = linkedParams.get('veranstalter'); if (v !== null && isEmptyValue(fortbildungsantraege.get('veranstalter'))) (fortbildungsantraege.set as (k: string, v: unknown) => void)('veranstalter', coerce(fortbildungsantraege, 'veranstalter', v)); }
+    { const v = linkedParams.get('ausschreibung'); if (v !== null && isEmptyValue(fortbildungsantraege.get('ausschreibung'))) (fortbildungsantraege.set as (k: string, v: unknown) => void)('ausschreibung', coerce(fortbildungsantraege, 'ausschreibung', v)); }
+    { const v = linkedParams.get('kursgebuehren'); if (v !== null && isEmptyValue(fortbildungsantraege.get('kursgebuehren'))) (fortbildungsantraege.set as (k: string, v: unknown) => void)('kursgebuehren', coerce(fortbildungsantraege, 'kursgebuehren', v)); }
+    { const v = linkedParams.get('kostenuebernahme'); if (v !== null && isEmptyValue(fortbildungsantraege.get('kostenuebernahme'))) (fortbildungsantraege.set as (k: string, v: unknown) => void)('kostenuebernahme', coerce(fortbildungsantraege, 'kostenuebernahme', v)); }
+    { const v = linkedParams.get('ausschreibung_link'); if (v !== null && isEmptyValue(fortbildungsantraege.get('ausschreibung_link'))) (fortbildungsantraege.set as (k: string, v: unknown) => void)('ausschreibung_link', coerce(fortbildungsantraege, 'ausschreibung_link', v)); }
+    { const v = linkedParams.get('tatsaechliche_kosten'); if (v !== null && isEmptyValue(fortbildungsantraege.get('tatsaechliche_kosten'))) (fortbildungsantraege.set as (k: string, v: unknown) => void)('tatsaechliche_kosten', coerce(fortbildungsantraege, 'tatsaechliche_kosten', v)); }
     { const v = linkedParams.get('arbeitsbefreiung_tage'); if (v !== null && isEmptyValue(fortbildungsantraege.get('arbeitsbefreiung_tage'))) (fortbildungsantraege.set as (k: string, v: unknown) => void)('arbeitsbefreiung_tage', coerce(fortbildungsantraege, 'arbeitsbefreiung_tage', v)); }
     { const v = linkedParams.get('arbeitsbefreiung_stunden'); if (v !== null && isEmptyValue(fortbildungsantraege.get('arbeitsbefreiung_stunden'))) (fortbildungsantraege.set as (k: string, v: unknown) => void)('arbeitsbefreiung_stunden', coerce(fortbildungsantraege, 'arbeitsbefreiung_stunden', v)); }
     { const v = linkedParams.get('kosten_unterkunft_verpflegung'); if (v !== null && isEmptyValue(fortbildungsantraege.get('kosten_unterkunft_verpflegung'))) (fortbildungsantraege.set as (k: string, v: unknown) => void)('kosten_unterkunft_verpflegung', coerce(fortbildungsantraege, 'kosten_unterkunft_verpflegung', v)); }
-    { const v = linkedParams.get('kursgebuehren'); if (v !== null && isEmptyValue(fortbildungsantraege.get('kursgebuehren'))) (fortbildungsantraege.set as (k: string, v: unknown) => void)('kursgebuehren', coerce(fortbildungsantraege, 'kursgebuehren', v)); }
-    { const v = linkedParams.get('fahrtkosten'); if (v !== null && isEmptyValue(fortbildungsantraege.get('fahrtkosten'))) (fortbildungsantraege.set as (k: string, v: unknown) => void)('fahrtkosten', coerce(fortbildungsantraege, 'fahrtkosten', v)); }
-    { const v = linkedParams.get('gesamtkosten'); if (v !== null && isEmptyValue(fortbildungsantraege.get('gesamtkosten'))) (fortbildungsantraege.set as (k: string, v: unknown) => void)('gesamtkosten', coerce(fortbildungsantraege, 'gesamtkosten', v)); }
-    { const v = linkedParams.get('ausschreibung'); if (v !== null && isEmptyValue(fortbildungsantraege.get('ausschreibung'))) (fortbildungsantraege.set as (k: string, v: unknown) => void)('ausschreibung', coerce(fortbildungsantraege, 'ausschreibung', v)); }
-    { const v = linkedParams.get('ausschreibung_link'); if (v !== null && isEmptyValue(fortbildungsantraege.get('ausschreibung_link'))) (fortbildungsantraege.set as (k: string, v: unknown) => void)('ausschreibung_link', coerce(fortbildungsantraege, 'ausschreibung_link', v)); }
-    { const v = linkedParams.get('tatsaechliche_kosten'); if (v !== null && isEmptyValue(fortbildungsantraege.get('tatsaechliche_kosten'))) (fortbildungsantraege.set as (k: string, v: unknown) => void)('tatsaechliche_kosten', coerce(fortbildungsantraege, 'tatsaechliche_kosten', v)); }
-    { const v = linkedParams.get('kostenuebernahme'); if (v !== null && isEmptyValue(fortbildungsantraege.get('kostenuebernahme'))) (fortbildungsantraege.set as (k: string, v: unknown) => void)('kostenuebernahme', coerce(fortbildungsantraege, 'kostenuebernahme', v)); }
     {
       const cur = forms.fortbildungsantraege.get('antragsteller');
       const fromLink = linkedParams.get('antragsteller');
@@ -324,7 +320,9 @@ export function useFortbildungBeantragenFlow(options: FortbildungBeantragenFlowO
     // (useOccupancy(flow.port, …)), a count (useRecordCount(flow.port, …)). A page
     // importing servicePort next to the hook fails gate 3 (fewo 05.10.2026: the
     // gate taught useOccupancy(servicePort, …) and forbade servicePort at once)
-    port: servicePort,
+    // READ ONLY (list, count, get): the hook's submit plan is the one way this flow
+    // writes — `flow.port.create` / `.update` do not exist, in the type or at runtime.
+    port: flowReadPort,
   };
 }
 

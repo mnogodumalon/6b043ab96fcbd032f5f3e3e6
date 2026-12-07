@@ -263,7 +263,8 @@ export function IntentWizardShell({
     Children.forEach(children, child => {
       if (isValidElement(child) && child.type === WizardStep) {
         const p = child.props as WizardStepProps;
-        defs.push({ label: p.label, key: p.key, enabledIf: p.enabledIf, heading: p.heading, description: p.description, needs: p.needs });
+        // the element's key — React never passes `key` into props (React 19 warns on every read of `p.key`)
+        defs.push({ label: p.label, key: child.key ?? undefined, enabledIf: p.enabledIf, heading: p.heading, description: p.description, needs: p.needs });
         nodes.push(p.children ?? null);
       } else if (child !== null && child !== undefined && child !== false) {
         rest.push(child);

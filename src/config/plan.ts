@@ -13,7 +13,6 @@
 // plan IS the Schreibliste — there is no way to spell a write outside it.
 
 import { INTENTS } from '@/config/intents';
-
 export const SYSTEM_ASSIGNED: Record<string, string[]> = {};
 
 export const PLAN_SENTENCES: Record<string, string[]> = {
@@ -40,13 +39,13 @@ export const PLAN_SUMMARY = "Die Anwendung begleitet Fortbildungen von der Beant
  *  names ONE record, so it reads the singular (J-6, 03.11.2026: „Auswertungen:
  *  Sommerfest“ for one record); the app label is the list's plural. */
 export const NOUNS: Record<string, { one: string; many: string }> = {
-  "standorte": {
-    "one": "Standort",
-    "many": "Standorte"
-  },
   "personen": {
     "one": "Person",
     "many": "Personen"
+  },
+  "standorte": {
+    "one": "Standort",
+    "many": "Standorte"
   },
   "fortbildungsantraege": {
     "one": "Fortbildungsantrag",
@@ -95,7 +94,7 @@ export interface FlowOwner { slug: string; value?: string }
  *  (check-dashboard gate 25). */
 export const FLOW_OWNED: Record<string, Record<string, FlowOwner[]>> = {
   "fortbildungsantraege": {
-    "genehmigung_vorschlag": [
+    "bemerkung": [
       {
         "slug": "stellungnahme-erfassen"
       }
@@ -105,7 +104,27 @@ export const FLOW_OWNED: Record<string, Record<string, FlowOwner[]>> = {
         "slug": "stellungnahme-erfassen"
       }
     ],
+    "eigenanteil": [
+      {
+        "slug": "stellungnahme-erfassen"
+      }
+    ],
+    "beginn_zeitraum": [
+      {
+        "slug": "stellungnahme-erfassen"
+      }
+    ],
     "fortbildungstage": [
+      {
+        "slug": "stellungnahme-erfassen"
+      }
+    ],
+    "kostenuebernahme": [
+      {
+        "slug": "stellungnahme-erfassen"
+      }
+    ],
+    "restanspruch_tage": [
       {
         "slug": "stellungnahme-erfassen"
       }
@@ -120,32 +139,12 @@ export const FLOW_OWNED: Record<string, Record<string, FlowOwner[]>> = {
         "slug": "stellungnahme-erfassen"
       }
     ],
+    "genehmigung_vorschlag": [
+      {
+        "slug": "stellungnahme-erfassen"
+      }
+    ],
     "dienstbefreiung_stunden": [
-      {
-        "slug": "stellungnahme-erfassen"
-      }
-    ],
-    "kostenuebernahme": [
-      {
-        "slug": "stellungnahme-erfassen"
-      }
-    ],
-    "eigenanteil": [
-      {
-        "slug": "stellungnahme-erfassen"
-      }
-    ],
-    "restanspruch_tage": [
-      {
-        "slug": "stellungnahme-erfassen"
-      }
-    ],
-    "beginn_zeitraum": [
-      {
-        "slug": "stellungnahme-erfassen"
-      }
-    ],
-    "bemerkung": [
       {
         "slug": "stellungnahme-erfassen"
       }
@@ -169,14 +168,6 @@ export const FLOW_OWNED: Record<string, Record<string, FlowOwner[]>> = {
       {
         "slug": "antrag-genehmigen",
         "value": "genehmigt"
-      },
-      {
-        "slug": "antrag-genehmigen",
-        "value": "abgelehnt"
-      },
-      {
-        "slug": "antrag-genehmigen",
-        "value": "ueberarbeitung"
       }
     ]
   }
@@ -200,14 +191,22 @@ export function flowLinkFor(entity: string, field: string, recordId: string, toV
  *  the values it writes (fixed, today/now). flowActionFor runs it in place.
  *  Key '*' with `pick`: the flow's one input is a chosen record the caller
  *  already knows — `flowActionFor(entity, field, id, <chosen id>)` writes it. */
-export const FLOW_ONE_CLICK: Record<string, Record<string, Record<string, { slug: string; sets: Record<string, string | { rel: 'today' | 'now' }>; pick?: string }>>> = {};
+type Moment = { rel: 'today' | 'now' };
+/** The values a one-click writes, typed by the entity's create shape: a yes/no is `true`, never the text
+ *  "true" (Dispo Zentrale 0.0.589: the platform answered 400 illegal_field_value) — tsc refuses the text. */
+interface OneClick { slug: string; sets: Record<string, unknown>; pick?: string }
+export const FLOW_ONE_CLICK: Record<string, Record<string, Record<string, OneClick>>> = {};
 
-function oneClickValues(sets: Record<string, string | { rel: 'today' | 'now' }>): Record<string, unknown> {
+function isMoment(v: unknown): v is Moment {
+  return typeof v === 'object' && v !== null && !Array.isArray(v) && 'rel' in v;
+}
+
+function oneClickValues(sets: Record<string, unknown>): Record<string, unknown> {
   const now = new Date();
   const pad = (n: number) => String(n).padStart(2, '0');
   const day = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
   return Object.fromEntries(Object.entries(sets).map(([k, v]) =>
-    [k, typeof v === 'string' ? v : v.rel === 'today' ? day : `${day}T${pad(now.getHours())}:${pad(now.getMinutes())}`]));
+    [k, !isMoment(v) ? v : v.rel === 'today' ? day : `${day}T${pad(now.getHours())}:${pad(now.getMinutes())}`]));
 }
 
 /** entity → yes/no field → the reference to its parent: ONE child per parent holds it (EF-25). */

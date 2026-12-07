@@ -35,6 +35,11 @@ export interface ViewTextEditorProps {
    *  loaded. Called once when the field is empty; „Neu zusammenführen“ calls it again after a
    *  second click (it overwrites). */
   compose?: () => string | null;
+  /** Reads the sources of `compose` AGAIN (the reads' `reload()`), awaited before „Neu
+   *  zusammenführen“ composes — the view may have loaded its lists once, when it opened, and a
+   *  record that arrived since would never get into the text (26.11.2026: a feedback sent while
+   *  the summary was open was missing after the click). Required next to `compose` (gate 31b). */
+  refresh?: () => Promise<unknown>;
   /** A sentence while a source failed to load — no compose, no save (EF-19), the sentence shows. */
   blocked?: string | null;
   /** The text field's minimum height (default 50vh; with several editors on one view the
@@ -47,7 +52,7 @@ export interface ViewTextEditorProps {
 
 type Phase = 'saved' | 'saving' | 'failed' | 'dirty';
 
-export function ViewTextEditor({ field, recordId, value, save, delayMs = 800, compose, blocked, minHeight = '50vh', style, className }: ViewTextEditorProps) {
+export function ViewTextEditor({ field, recordId, value, save, delayMs = 800, compose, refresh, blocked, minHeight = '50vh', style, className }: ViewTextEditorProps) {
   const [text, setText] = useState(value ?? '');
   const [phase, setPhase] = useState<Phase>('saved');
   // a className can add spacing, never make the block grow or shrink again (EF-28: flex-1 + min-h-0
@@ -95,15 +100,28 @@ export function ViewTextEditor({ field, recordId, value, save, delayMs = 800, co
     void send(next);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per record, when its sources are ready
   }, [compose, blocked, recordId, value]);
-  const recompose = () => {
-    if (!compose || blocked) return;
-    if (!confirmRecompose) { setConfirmRecompose(true); return; }
-    setConfirmRecompose(false);
+  // „Neu zusammenführen“: the sources are read again FIRST, and the text is composed in the render
+  // that has them — `compose` of the click's render would still close over the lists as they were
+  const [refreshing, setRefreshing] = useState(false);
+  const [recomposeDue, setRecomposeDue] = useState(0);
+  useEffect(() => {
+    if (!recomposeDue || !compose || blocked) return;
     const next = compose();
     if (next === null) return;
     setText(next);
     pending.current = true;
     void send(next);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per confirmed click, after its refresh
+  }, [recomposeDue]);
+  const recompose = () => {
+    if (!compose || blocked || refreshing) return;
+    if (!confirmRecompose) { setConfirmRecompose(true); return; }
+    setConfirmRecompose(false);
+    if (!refresh) { setRecomposeDue(n => n + 1); return; }
+    setRefreshing(true);
+    void refresh()
+      .catch(err => { console.error(`[ViewTextEditor] ${field}: sources not read again`, err); })
+      .finally(() => { setRefreshing(false); setRecomposeDue(n => n + 1); });
   };
 
   const send = async (next: string) => {
@@ -158,7 +176,7 @@ export function ViewTextEditor({ field, recordId, value, save, delayMs = 800, co
       )}
       <div className="flex flex-wrap items-center gap-3" style={{ fontSize: 'clamp(1rem, 1.8vh, 1.75rem)' }}>
         {compose && (
-          <Button type="button" variant={confirmRecompose ? 'destructive' : 'outline'} disabled={!!blocked}
+          <Button type="button" variant={confirmRecompose ? 'destructive' : 'outline'} disabled={!!blocked || refreshing}
             onClick={recompose} onBlur={() => setConfirmRecompose(false)} data-view-recompose>
             {confirmRecompose ? t('vte_recompose_confirm') : t('vte_recompose')}
           </Button>

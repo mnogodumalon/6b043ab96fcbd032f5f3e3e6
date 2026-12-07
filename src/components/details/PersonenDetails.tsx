@@ -1,4 +1,4 @@
-import type { Personen, Standorte, Fortbildungsantraege, RueckmeldungenDerLeitungskraefte } from '@/types/app';
+import type { Personen, Fortbildungsantraege, RueckmeldungenDerLeitungskraefte } from '@/types/app';
 import { APP_IDS } from '@/types/app';
 import { extractRecordId } from '@/services/livingAppsService';
 import {
@@ -12,10 +12,6 @@ import { displayNameOf, displayPart } from '@/lib/journey/rules';
 export interface PersonenDetailsProps {
   /** Der Record — enriched oder roh; alle Felder werden hier gerendert. */
   record: Personen;
-  /** N:1-Ziel „Standorte": volle Liste (Hook-Array) — der Block löst Name + Schlüsselfelder selbst auf. */
-  standorteList: Standorte[];
-  /** Klick auf die Standorte-Relation → overlay.push auf dessen Detail. */
-  onOpenStandorte?: (record: Standorte) => void;
   /** 1:N „Fortbildungsanträge" (antragsteller): VOLLE Liste — der Block filtert auf diesen Record. */
   fortbildungsantraegeAntragstellerList: Fortbildungsantraege[];
   /** Zeilen-Klick → overlay.push auf das Fortbildungsantraege-Detail (nie der Edit-Dialog). */
@@ -46,8 +42,6 @@ export interface PersonenDetailsProps {
 
 export function PersonenDetails({
   record,
-  standorteList,
-  onOpenStandorte,
   fortbildungsantraegeAntragstellerList,
   onOpenFortbildungsantraegeAntragsteller,
   onAddFortbildungsantraegeAntragsteller,
@@ -64,7 +58,6 @@ export function PersonenDetails({
 }: PersonenDetailsProps) {
   // attachments are a write to this record — read-only without the platform right
   const perms = usePermissions();
-  const standortTarget = standorteList.find(r => r.record_id === extractRecordId(record.fields.standort));
   return (
     <>
       <RecordSection title={t('details')} cols={2}>
@@ -73,16 +66,7 @@ export function PersonenDetails({
         <RecordField label={fieldLabel('personen', 'email')} value={record.fields.email} format="email" />
         <RecordField label={fieldLabel('personen', 'rolle')} value={record.fields.rolle} format="pill" />
         <RecordField label={fieldLabel('personen', 'abteilung')} value={record.fields.abteilung} format="text" />
-      </RecordSection>
-
-      {/* N:1 — verknüpfte Records: IMMER klickbar, nie eine Text-Sackgasse. */}
-      <RecordSection title={t('relations')} cols={1}>
-        <RecordRelation
-          label={fieldLabel('personen', 'standort')}
-          name={standortTarget ? (displayNameOf('standorte', standortTarget.fields as Record<string, unknown>) || '—') : '—'}
-          meta={undefined}
-          onClick={standortTarget && onOpenStandorte ? () => onOpenStandorte!(standortTarget!) : undefined}
-        />
+        <RecordField label={fieldLabel('personen', 'standort')} value={record.fields.standort} format="pill" />
       </RecordSection>
 
       <SatelliteSection

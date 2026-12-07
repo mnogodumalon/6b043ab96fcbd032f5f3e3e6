@@ -18,7 +18,8 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { clearJourneyDraft, journeyDraftClaimed, readJourneyExtra, writeJourneyExtra } from './draft';
-import { isEmptyValue } from './rules';
+import { isEmptyValue, labelOf } from './rules';
+import { tx } from '@/i18n';
 import { JourneyPortError, canUpdate, type JourneyPort, type JourneyRecord } from './port';
 import type { EntityKey } from './rules';
 import type { FormValues, StepForm, SummaryItem } from './useStepForm';
@@ -304,7 +305,8 @@ export function useJourneySubmit(
       optionsRef.current.onSuccess?.(out);
       return out;
     } catch (e) {
-      const err = e instanceof Error ? e : new Error(String(e));
+      const failingStep = steps.find(s => !completedRef.current.has(s.key));
+      const err = readable(e instanceof Error ? e : new Error(String(e)), failingStep?.entity);
       // no network: the browser says so, or fetch rejected without an answer — raw (TypeError) or
       // wrapped by the public client (SubmitFailedError „Failed to fetch“, EF-22); a refusal is no outage
       setOffline(err.name !== 'JourneyRefused' && ((typeof navigator !== 'undefined' && navigator.onLine === false)
@@ -319,7 +321,7 @@ export function useJourneySubmit(
       } else {
         limitedN.current = 0;
       }
-      const failing = steps.find(s => !completedRef.current.has(s.key));
+      const failing = failingStep;
       if (failing) setStepStatus(failing.key, 'failed');
       setFailedStep(failing?.key ?? null);
       setError(err);
@@ -385,4 +387,20 @@ export function useJourneySubmit(
     doneCount: completedRef.current.size,
     plan,
   };
+}
+
+/** The platform's refusal of a field („field validation failed“, live 03.12.2026) as a sentence a
+ *  visitor reads: which field is missing or not allowed, by its label. The raw text stays as `detail`. */
+function readable(err: Error, entity: EntityKey | string | undefined): Error {
+  if (err.name !== 'FieldValidationError') return err;
+  const f = err as Error & { missingFields?: string[]; unallowedFields?: string[]; detail?: string };
+  const names = (keys: string[] = []) => keys.map(k => `„${entity ? labelOf(entity as EntityKey, k) : k}“`).join(', ');
+  const parts = [
+    ...(f.missingFields?.length ? [tx('Es fehlt noch: {fields}.').replace('{fields}', names(f.missingFields))] : []),
+    ...(f.unallowedFields?.length ? [tx('Diese Angabe nimmt die Seite nicht an: {fields}.').replace('{fields}', names(f.unallowedFields))] : []),
+  ];
+  const out = new Error(parts.length ? parts.join(' ') : tx('Eine Angabe passt nicht. Bitte prüfe deine Eingaben.'));
+  out.name = 'FieldValidationError';
+  Object.assign(out, { missingFields: f.missingFields, unallowedFields: f.unallowedFields, detail: f.detail ?? err.message });
+  return out;
 }

@@ -3,7 +3,6 @@
  *
  * Props: open, onClose, onSubmit(fields) => Promise<void>, defaultValues?,
  * recordId? (pass when EDITING — enables the attachments section),
- * standorteList (full hook array — resolves the Standorte applookup),
  * enablePhotoScan?, enablePhotoLocation?.
  *
  * defaultValues is SHAPE-TOLERANT and its prop type is the EXPORTED
@@ -14,9 +13,9 @@
  *  ✓ useState<PersonenDialogDefaults | undefined>(undefined)
  */
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import type { Personen, Standorte, LookupValue } from '@/types/app';
+import type { Personen, LookupValue, CreatePersonen } from '@/types/app';
 import { APP_IDS, LOOKUP_OPTIONS } from '@/types/app';
-import { extractRecordId, createRecordUrl, cleanFieldsForApi, getUserProfile, LivingAppsService } from '@/services/livingAppsService';
+import { extractRecordId, createRecordUrl, cleanFieldsForApi, getUserProfile } from '@/services/livingAppsService';
 import {
   Dialog, DialogContent, DialogHeader,
   DialogTitle, DialogFooter,
@@ -29,19 +28,17 @@ import { applyFieldOrder, flattenFieldOrder, applyDefaults, evalComputed, number
 import { formEnhancements, computedDeps, computedApplookupRefs } from '@/config/form-enhancements/Personen';
 import { AttachmentsSection } from '@/components/AttachmentsSection';
 import { requiredMessage } from '@/lib/journey/messages';
-import { displayNameOf } from '@/lib/journey/rules';
 import { t, appLabel, fieldLabel, lookupLabel, localeTag, CURRENCY } from '@/i18n';
 import { Textarea } from '@/components/ui/textarea';
-import { Combobox } from '@/components/Combobox';
-import { StandorteDialog } from '@/components/dialogs/StandorteDialog';
 import { Checkbox } from '@/components/ui/checkbox';
 import { IconAlertCircle, IconCamera, IconChevronDown, IconCircleCheck, IconClipboard, IconFileText, IconLoader2, IconPhotoPlus, IconSparkles, IconUpload, IconX } from '@tabler/icons-react';
 import { fileToDataUri, extractFromInput, extractPhotoMeta, reverseGeocode } from '@/lib/ai';
 import { lookupKey } from '@/lib/formatters';
 
 /** Widened prefill type for PersonenDialog.defaultValues — see file header. */
-export type PersonenDialogDefaults = Omit<Personen['fields'], 'rolle'> & {
+export type PersonenDialogDefaults = Omit<Personen['fields'], 'rolle' | 'standort'> & {
     rolle?: LookupValue | string;
+    standort?: LookupValue | string;
   };
 
 interface PersonenDialogProps {
@@ -54,7 +51,6 @@ interface PersonenDialogProps {
   defaultValues?: PersonenDialogDefaults;
   /** Record id when editing — enables the attachments section. Omit on create. */
   recordId?: string;
-  standorteList: Standorte[];
   enablePhotoScan?: boolean;
   enablePhotoLocation?: boolean;
 }
@@ -64,9 +60,7 @@ interface PersonenDialogProps {
 // never carry the LookupValue/record-URL shape in their head.
 const NORMALIZE_LOOKUPS: Record<string, readonly { key: string; label: string }[]> = {
   rolle: LOOKUP_OPTIONS['personen']?.['rolle'] ?? [],
-};
-const NORMALIZE_APPLOOKUPS: Record<string, string> = {
-  standort: APP_IDS.STANDORTE,
+  standort: LOOKUP_OPTIONS['personen']?.['standort'] ?? [],
 };
 function normalizeDefaults(values: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = { ...values };
@@ -75,15 +69,10 @@ function normalizeDefaults(values: Record<string, unknown>): Record<string, unkn
     if (typeof v === 'string') out[k] = opts.find(o => o.key === v) ?? { key: v, label: v };
     else if (Array.isArray(v)) out[k] = v.map(x => (typeof x === 'string' ? opts.find(o => o.key === x) ?? { key: x, label: x } : x));
   }
-  for (const [k, appId] of Object.entries(NORMALIZE_APPLOOKUPS)) {
-    const v = out[k];
-    if (typeof v === 'string' && v !== '' && !v.startsWith('http')) out[k] = createRecordUrl(appId, v);
-    else if (Array.isArray(v)) out[k] = v.map(x => (typeof x === 'string' && x !== '' && !x.startsWith('http') ? createRecordUrl(appId, x) : x));
-  }
   return out;
 }
 
-export function PersonenDialog({ open, onClose, onSubmit, defaultValues, recordId, standorteList, enablePhotoScan = true, enablePhotoLocation = true }: PersonenDialogProps) {
+export function PersonenDialog({ open, onClose, onSubmit, defaultValues, recordId, enablePhotoScan = true, enablePhotoLocation = true }: PersonenDialogProps) {
   const [fields, setFields] = useState<Partial<Personen['fields']>>({});
   const [saving, setSaving] = useState(false);
   const normalizedDefaults = useMemo<Record<string, unknown> | undefined>(
@@ -101,26 +90,9 @@ export function PersonenDialog({ open, onClose, onSubmit, defaultValues, recordI
       return true;
     }
   }, [fields, normalizedDefaults]);
-  // Inline-Create state for "Standorte" target. The dropdown's
-  // "+ Neuer …" option opens a sub-dialog; on submit we POST, add the new
-  // record to the local `extraStandorte` list, and select it in
-  // the originating Combobox via the captured `createStandorteField`.
-  const [createStandorteOpen, setCreateStandorteOpen] = useState(false);
-  const [createStandorteInitial, setCreateStandorteInitial] = useState('');
-  const [createStandorteField, setCreateStandorteField] = useState<string>('');
-  const [extraStandorte, setExtraStandorte] = useState< Standorte[]>([]);
-  const standorteListAll = useMemo(
-    () => [...standorteList, ...extraStandorte],
-    [standorteList, extraStandorte],
-  );
-  function openCreateStandorte(fieldKey: string, q: string) {
-    setCreateStandorteField(fieldKey);
-    setCreateStandorteInitial(q);
-    setCreateStandorteOpen(true);
-  }
   // Fields the plan assigns to a tool (empty without a plan).
   const SYSTEM_ASSIGNED: string[] = [];
-  const PLAN_CREATE_PRESETS: Record<string, unknown> = {};
+  const PLAN_CREATE_PRESETS: Partial<CreatePersonen> = {};
   const [showErrors, setShowErrors] = useState(false);
   const REQUIRED_FIELDS = ['vorname', 'nachname', 'rolle'] as const;
   const missingRequired = REQUIRED_FIELDS.filter(k => {
@@ -149,9 +121,8 @@ export function PersonenDialog({ open, onClose, onSubmit, defaultValues, recordI
   // operands can resolve to numeric fields on the target record.
   const computedContext = useMemo<ComputedContext>(() => ({
     lookupLists: {
-      'standort': standorteList,
     },
-  }), [standorteList, ]);
+  }), []);
   const computedValues = useMemo<Record<string, number | null>>(() => {
     let out: Record<string, number | null> = {};
     const entries = Object.entries(formEnhancements.computed);
@@ -267,7 +238,6 @@ export function PersonenDialog({ open, onClose, onSubmit, defaultValues, recordI
       if (parts.length) {
         contextParts.push(`<photo-metadata>\nThe following metadata was extracted from the photo\'s EXIF data:\n${parts.join('\n')}\n</photo-metadata>`);
       }
-      contextParts.push(`<available-records field="standort" entity="Standorte">\n${JSON.stringify(standorteList.map(r => ({ record_id: r.record_id, ...r.fields })), null, 2)}\n</available-records>`);
       if (usePersonalInfo) {
         try {
           const profile = await getUserProfile();
@@ -277,7 +247,7 @@ export function PersonenDialog({ open, onClose, onSubmit, defaultValues, recordI
         }
       }
       const photoContext = contextParts.length ? contextParts.join('\n') : undefined;
-      const schema = `{\n  "vorname": string | null, // Vorname\n  "nachname": string | null, // Nachname\n  "email": string | null, // E-Mail\n  "rolle": LookupValue | null, // Rolle (select one key: "leitungskraft" | "sachbearbeitung") mapping: leitungskraft=Leitungskraft, sachbearbeitung=Sachbearbeitung Fortbildung\n  "abteilung": string | null, // Abteilung\n  "standort": string | null, // Display name from Standorte (see <available-records>)\n}`;
+      const schema = `{\n  "vorname": string | null, // Vorname\n  "nachname": string | null, // Nachname\n  "email": string | null, // E-Mail\n  "rolle": LookupValue | null, // Rolle (select one key: "leitungskraft" | "sachbearbeitung" | "mitarbeiter" | "sonstiges") mapping: leitungskraft=Leitungskraft, sachbearbeitung=Sachbearbeitung Fortbildung, mitarbeiter=Mitarbeiter*in, sonstiges=Sonstiges\n  "abteilung": string | null, // Abteilung\n  "standort": LookupValue | null, // Standort (select one key: "ortenau" | "stuttgart" | "aschaffenburg" | "sonstige") mapping: ortenau=Ortenau, stuttgart=Stuttgart, aschaffenburg=Aschaffenburg, sonstige=Sonstige\n}`;
       const raw = await extractFromInput<Record<string, unknown>>(schema, {
         dataUri: uri,
         userText: aiText.trim() || undefined,
@@ -290,15 +260,8 @@ export function PersonenDialog({ open, onClose, onSubmit, defaultValues, recordI
           const n = name.toLowerCase().trim();
           return candidates.some(c => c.toLowerCase().includes(n) || n.includes(c.toLowerCase()));
         }
-        const applookupKeys = new Set<string>(["standort"]);
         for (const [k, v] of Object.entries(raw)) {
-          if (applookupKeys.has(k)) continue;
           if (v != null) merged[k] = v;
-        }
-        const standortName = raw['standort'] as string | null;
-        if (standortName) {
-          const standortMatch = standorteList.find(r => matchName(standortName!, [String(r.fields.bezeichnung ?? '')]));
-          if (standortMatch) merged['standort'] = createRecordUrl(APP_IDS.STANDORTE, standortMatch.record_id);
         }
         return merged as Partial<Personen['fields']>;
       });
@@ -355,7 +318,7 @@ export function PersonenDialog({ open, onClose, onSubmit, defaultValues, recordI
         <Label htmlFor="vorname">{labelFor('vorname')} <span className="text-destructive" aria-hidden="true">*</span></Label>
         <Input
           id="vorname"
-          placeholder="z. B. Anna"
+          placeholder=""
           value={fields.vorname ?? ''}
           onChange={e => setFields(f => ({ ...f, vorname: e.target.value }))}
           required
@@ -370,7 +333,7 @@ export function PersonenDialog({ open, onClose, onSubmit, defaultValues, recordI
         <Label htmlFor="nachname">{labelFor('nachname')} <span className="text-destructive" aria-hidden="true">*</span></Label>
         <Input
           id="nachname"
-          placeholder="z. B. Müller"
+          placeholder=""
           value={fields.nachname ?? ''}
           onChange={e => setFields(f => ({ ...f, nachname: e.target.value }))}
           required
@@ -387,7 +350,7 @@ export function PersonenDialog({ open, onClose, onSubmit, defaultValues, recordI
           id="email"
           type="email"
           inputMode="email"
-          placeholder="z. B. anna.mueller@firma.de"
+          placeholder=""
           value={fields.email ?? ''}
           onChange={e => setFields(f => ({ ...f, email: e.target.value }))}
         />
@@ -423,6 +386,32 @@ export function PersonenDialog({ open, onClose, onSubmit, defaultValues, recordI
           >
             {lookupLabel('personen', 'rolle', 'sachbearbeitung') ?? 'Sachbearbeitung Fortbildung'}
           </button>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={lookupKey(fields.rolle) === 'mitarbeiter'}
+            onClick={() => setFields(f => ({ ...f, rolle: (lookupKey(f.rolle) === 'mitarbeiter' ? undefined : 'mitarbeiter') as any }))}
+            className={`inline-flex items-center justify-center min-h-9 max-sm:min-h-11 max-sm:px-4 rounded-full border px-3 py-1.5 text-sm font-medium transition-colors ${
+              lookupKey(fields.rolle) === 'mitarbeiter'
+                ? 'bg-foreground text-background border-foreground'
+                : 'bg-background text-foreground border-input hover:bg-accent'
+            }`}
+          >
+            {lookupLabel('personen', 'rolle', 'mitarbeiter') ?? 'Mitarbeiter*in'}
+          </button>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={lookupKey(fields.rolle) === 'sonstiges'}
+            onClick={() => setFields(f => ({ ...f, rolle: (lookupKey(f.rolle) === 'sonstiges' ? undefined : 'sonstiges') as any }))}
+            className={`inline-flex items-center justify-center min-h-9 max-sm:min-h-11 max-sm:px-4 rounded-full border px-3 py-1.5 text-sm font-medium transition-colors ${
+              lookupKey(fields.rolle) === 'sonstiges'
+                ? 'bg-foreground text-background border-foreground'
+                : 'bg-background text-foreground border-input hover:bg-accent'
+            }`}
+          >
+            {lookupLabel('personen', 'rolle', 'sonstiges') ?? 'Sonstiges'}
+          </button>
         </div>
         {showErrors && !fields.rolle && (
           <p className="text-xs text-destructive mt-1" role="alert">{requiredMessage('personen', 'rolle')}</p>
@@ -434,7 +423,7 @@ export function PersonenDialog({ open, onClose, onSubmit, defaultValues, recordI
         <Label htmlFor="abteilung">{labelFor('abteilung')}</Label>
         <Input
           id="abteilung"
-          placeholder="z. B. Personalentwicklung"
+          placeholder=""
           value={fields.abteilung ?? ''}
           onChange={e => setFields(f => ({ ...f, abteilung: e.target.value }))}
         />
@@ -443,18 +432,60 @@ export function PersonenDialog({ open, onClose, onSubmit, defaultValues, recordI
     'standort': (
       <div key="standort" className="space-y-1.5">
         <Label htmlFor="standort">{labelFor('standort')}</Label>
-        <Combobox
-          id="standort"
-          placeholder="Welcher Standort?"
-          items={standorteListAll.map(r => ({
-            id: r.record_id,
-            label: displayNameOf('standorte', r.fields as Record<string, unknown>) || r.record_id,
-          }))}
-          value={extractRecordId(fields.standort)}
-          onChange={id => setFields(f => ({ ...f, standort: id ? createRecordUrl(APP_IDS.STANDORTE, id) : undefined }))}
-          onCreateNew={(q) => openCreateStandorte("standort", q)}
-          createLabel={t('create_in', { entity: appLabel('standorte') })}
-        />
+        <div role="radiogroup" className="flex flex-wrap gap-1.5">
+          <button
+            type="button"
+            role="radio"
+            aria-checked={lookupKey(fields.standort) === 'ortenau'}
+            onClick={() => setFields(f => ({ ...f, standort: (lookupKey(f.standort) === 'ortenau' ? undefined : 'ortenau') as any }))}
+            className={`inline-flex items-center justify-center min-h-9 max-sm:min-h-11 max-sm:px-4 rounded-full border px-3 py-1.5 text-sm font-medium transition-colors ${
+              lookupKey(fields.standort) === 'ortenau'
+                ? 'bg-foreground text-background border-foreground'
+                : 'bg-background text-foreground border-input hover:bg-accent'
+            }`}
+          >
+            {lookupLabel('personen', 'standort', 'ortenau') ?? 'Ortenau'}
+          </button>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={lookupKey(fields.standort) === 'stuttgart'}
+            onClick={() => setFields(f => ({ ...f, standort: (lookupKey(f.standort) === 'stuttgart' ? undefined : 'stuttgart') as any }))}
+            className={`inline-flex items-center justify-center min-h-9 max-sm:min-h-11 max-sm:px-4 rounded-full border px-3 py-1.5 text-sm font-medium transition-colors ${
+              lookupKey(fields.standort) === 'stuttgart'
+                ? 'bg-foreground text-background border-foreground'
+                : 'bg-background text-foreground border-input hover:bg-accent'
+            }`}
+          >
+            {lookupLabel('personen', 'standort', 'stuttgart') ?? 'Stuttgart'}
+          </button>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={lookupKey(fields.standort) === 'aschaffenburg'}
+            onClick={() => setFields(f => ({ ...f, standort: (lookupKey(f.standort) === 'aschaffenburg' ? undefined : 'aschaffenburg') as any }))}
+            className={`inline-flex items-center justify-center min-h-9 max-sm:min-h-11 max-sm:px-4 rounded-full border px-3 py-1.5 text-sm font-medium transition-colors ${
+              lookupKey(fields.standort) === 'aschaffenburg'
+                ? 'bg-foreground text-background border-foreground'
+                : 'bg-background text-foreground border-input hover:bg-accent'
+            }`}
+          >
+            {lookupLabel('personen', 'standort', 'aschaffenburg') ?? 'Aschaffenburg'}
+          </button>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={lookupKey(fields.standort) === 'sonstige'}
+            onClick={() => setFields(f => ({ ...f, standort: (lookupKey(f.standort) === 'sonstige' ? undefined : 'sonstige') as any }))}
+            className={`inline-flex items-center justify-center min-h-9 max-sm:min-h-11 max-sm:px-4 rounded-full border px-3 py-1.5 text-sm font-medium transition-colors ${
+              lookupKey(fields.standort) === 'sonstige'
+                ? 'bg-foreground text-background border-foreground'
+                : 'bg-background text-foreground border-input hover:bg-accent'
+            }`}
+          >
+            {lookupLabel('personen', 'standort', 'sonstige') ?? 'Sonstige'}
+          </button>
+        </div>
       </div>
     ),
   };
@@ -485,7 +516,7 @@ export function PersonenDialog({ open, onClose, onSubmit, defaultValues, recordI
   // eine Map { lookupKey: label } für ALLE Felder des Target-Schemas. Wird
   // beim Render-Walk gefiltert auf die in der computed-Formel tatsächlich
   // referenzierten lookupKeys (siehe applookupRefs unten).
-  const APPLOOKUP_LABELS: Record<string, Record<string, string>> = {"standort": {"bezeichnung": "Standort"}};
+  const APPLOOKUP_LABELS: Record<string, Record<string, string>> = {};
   const inputFields = useMemo(() => flattenFieldOrder(orderedFields), [orderedFieldsKey]);
   const backendFieldSet = useMemo(() => new Set(inputFields), [inputFields.join(',')]);
   const virtualComputed = useMemo(
@@ -607,7 +638,7 @@ export function PersonenDialog({ open, onClose, onSubmit, defaultValues, recordI
                 ${scanning
                   ? 'border-primary/40 bg-primary/5'
                   : scanSuccess
-                    ? 'border-green-500/40 bg-green-50/50 dark:bg-green-950/20'
+                    ? 'border-green-500/40 bg-green-50/50'
                     : dragOver
                       ? 'border-primary bg-primary/10 scale-[1.01]'
                       : 'border-muted-foreground/25 hover:border-primary/50 hover:bg-muted/50'
@@ -626,11 +657,11 @@ export function PersonenDialog({ open, onClose, onSubmit, defaultValues, recordI
                 </div>
               ) : scanSuccess ? (
                 <div className="flex flex-col items-center justify-center py-8 gap-3">
-                  <div className="h-14 w-14 rounded-full bg-green-100 dark:bg-green-900/30 flex items-center justify-center">
-                    <IconCircleCheck className="h-7 w-7 text-green-600 dark:text-green-400" />
+                  <div className="h-14 w-14 rounded-full bg-green-100 flex items-center justify-center">
+                    <IconCircleCheck className="h-7 w-7 text-green-600" />
                   </div>
                   <div className="text-center">
-                    <p className="text-sm font-medium text-green-700 dark:text-green-400">{t('scan_success')}</p>
+                    <p className="text-sm font-medium text-green-700">{t('scan_success')}</p>
                     <p className="text-xs text-muted-foreground mt-0.5">{t('scan_success_sub')}</p>
                   </div>
                 </div>
@@ -866,25 +897,6 @@ export function PersonenDialog({ open, onClose, onSubmit, defaultValues, recordI
         </form>
       </DialogContent>
     </Dialog>
-    {createStandorteOpen && (
-      <StandorteDialog
-        open={createStandorteOpen}
-        onClose={() => setCreateStandorteOpen(false)}
-        onSubmit={async (newFields) => {
-          const result = await LivingAppsService.createStandorteEntry(newFields as any) as { id?: string };
-          if (result?.id) {
-            const newRec = { record_id: result.id, fields: newFields } as unknown as Standorte;
-            setExtraStandorte(prev => [...prev, newRec]);
-            const url = createRecordUrl(APP_IDS.STANDORTE, result.id);
-            setFields(prev => ({ ...prev, [createStandorteField]: url } as any));
-          }
-          setCreateStandorteOpen(false);
-        }}
-        defaultValues={createStandorteInitial
-          ? ({ bezeichnung: createStandorteInitial } as any)
-          : undefined}
-      />
-    )}
     </>
   );
 }

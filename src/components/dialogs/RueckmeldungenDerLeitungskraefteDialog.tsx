@@ -15,7 +15,7 @@
  *  ✓ useState<RueckmeldungenDerLeitungskraefteDialogDefaults | undefined>(undefined)
  */
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import type { RueckmeldungenDerLeitungskraefte, Fortbildungsantraege, Personen, LookupValue } from '@/types/app';
+import type { RueckmeldungenDerLeitungskraefte, Fortbildungsantraege, Personen, LookupValue, CreateRueckmeldungenDerLeitungskraefte } from '@/types/app';
 import { APP_IDS, LOOKUP_OPTIONS } from '@/types/app';
 import { extractRecordId, createRecordUrl, cleanFieldsForApi, getUserProfile, LivingAppsService } from '@/services/livingAppsService';
 import {
@@ -142,7 +142,7 @@ export function RueckmeldungenDerLeitungskraefteDialog({ open, onClose, onSubmit
   }
   // Fields the plan assigns to a tool (empty without a plan).
   const SYSTEM_ASSIGNED: string[] = [];
-  const PLAN_CREATE_PRESETS: Record<string, unknown> = {};
+  const PLAN_CREATE_PRESETS: Partial<CreateRueckmeldungenDerLeitungskraefte> = {};
   const [showErrors, setShowErrors] = useState(false);
   const REQUIRED_FIELDS = ['antrag', 'leitungskraft', 'entscheidung'] as const;
   const missingRequired = REQUIRED_FIELDS.filter(k => {
@@ -384,7 +384,7 @@ export function RueckmeldungenDerLeitungskraefteDialog({ open, onClose, onSubmit
         <Label htmlFor="antrag">{labelFor('antrag')} <span className="text-destructive" aria-hidden="true">*</span></Label>
         <Combobox
           id="antrag"
-          placeholder="Welcher Antrag?"
+          placeholder=""
           items={fortbildungsantraegeListAll.map(r => ({
             id: r.record_id,
             label: displayNameOf('fortbildungsantraege', r.fields as Record<string, unknown>) || r.record_id,
@@ -404,7 +404,7 @@ export function RueckmeldungenDerLeitungskraefteDialog({ open, onClose, onSubmit
         <Label htmlFor="leitungskraft">{labelFor('leitungskraft')} <span className="text-destructive" aria-hidden="true">*</span></Label>
         <Combobox
           id="leitungskraft"
-          placeholder="Welche Leitungskraft?"
+          placeholder=""
           items={personenListAll.map(r => ({
             id: r.record_id,
             label: displayNameOf('personen', r.fields as Record<string, unknown>) || r.record_id,
@@ -473,7 +473,7 @@ export function RueckmeldungenDerLeitungskraefteDialog({ open, onClose, onSubmit
         <Label htmlFor="kommentar">{labelFor('kommentar')}</Label>
         <Textarea
           id="kommentar"
-          placeholder="Anmerkung oder Frage"
+          placeholder=""
           value={fields.kommentar ?? ''}
           onChange={e => setFields(f => ({ ...f, kommentar: e.target.value }))}
           rows={3}
@@ -485,7 +485,7 @@ export function RueckmeldungenDerLeitungskraefteDialog({ open, onClose, onSubmit
         <Label htmlFor="datum">{labelFor('datum')}</Label>
         <DatePicker
           id="datum"
-          placeholder="Wann erfolgte die Rückmeldung?"
+          placeholder=""
           mode="date"
           value={fields.datum ?? null}
           onChange={v => setFields(f => ({ ...f, datum: v ?? undefined }))}
@@ -642,7 +642,7 @@ export function RueckmeldungenDerLeitungskraefteDialog({ open, onClose, onSubmit
                 ${scanning
                   ? 'border-primary/40 bg-primary/5'
                   : scanSuccess
-                    ? 'border-green-500/40 bg-green-50/50 dark:bg-green-950/20'
+                    ? 'border-green-500/40 bg-green-50/50'
                     : dragOver
                       ? 'border-primary bg-primary/10 scale-[1.01]'
                       : 'border-muted-foreground/25 hover:border-primary/50 hover:bg-muted/50'
@@ -661,11 +661,11 @@ export function RueckmeldungenDerLeitungskraefteDialog({ open, onClose, onSubmit
                 </div>
               ) : scanSuccess ? (
                 <div className="flex flex-col items-center justify-center py-8 gap-3">
-                  <div className="h-14 w-14 rounded-full bg-green-100 dark:bg-green-900/30 flex items-center justify-center">
-                    <IconCircleCheck className="h-7 w-7 text-green-600 dark:text-green-400" />
+                  <div className="h-14 w-14 rounded-full bg-green-100 flex items-center justify-center">
+                    <IconCircleCheck className="h-7 w-7 text-green-600" />
                   </div>
                   <div className="text-center">
-                    <p className="text-sm font-medium text-green-700 dark:text-green-400">{t('scan_success')}</p>
+                    <p className="text-sm font-medium text-green-700">{t('scan_success')}</p>
                     <p className="text-xs text-muted-foreground mt-0.5">{t('scan_success_sub')}</p>
                   </div>
                 </div>
@@ -938,7 +938,6 @@ export function RueckmeldungenDerLeitungskraefteDialog({ open, onClose, onSubmit
         defaultValues={createPersonenInitial
           ? ({ vorname: createPersonenInitial } as any)
           : undefined}
-        standorteList={[]}
       />
     )}
     </>

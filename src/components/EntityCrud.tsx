@@ -41,8 +41,8 @@
  *
  * Overlay content per entity (the host renders these — you never compose
  * Details blocks yourself):
- *   standorte: bezeichnung  ·  ← personen (list + contextual +)
- *   personen: vorname, nachname, email, rolle, abteilung, standort  ·  → standorte · ← fortbildungsantraege (list + contextual +) · ← fortbildungsantraege (list + contextual +) · ← fortbildungsantraege (list + contextual + + choose existing) · ← rueckmeldungen_der_leitungskraefte (list + contextual +)
+ *   standorte: bezeichnung
+ *   personen: vorname, nachname, email, rolle, abteilung, standort  ·  ← fortbildungsantraege (list + contextual +) · ← fortbildungsantraege (list + contextual +) · ← fortbildungsantraege (list + contextual + + choose existing) · ← rueckmeldungen_der_leitungskraefte (list + contextual +)
  *   fortbildungsantraege: antragsteller, titel, veranstalter, ort, zielgruppe, beginn, ende, arbeitsbefreiung_tage, …  ·  → personen · ← rueckmeldungen_der_leitungskraefte (list + contextual +)
  *   rueckmeldungen_der_leitungskraefte: antrag, leitungskraft, entscheidung, kommentar, datum  ·  → fortbildungsantraege · → personen
  */
@@ -50,8 +50,8 @@ import { useState, useMemo, type ReactNode } from 'react';
 import type { Standorte, Personen, Fortbildungsantraege, RueckmeldungenDerLeitungskraefte } from '@/types/app';
 import { APP_IDS } from '@/types/app';
 import { LivingAppsService, createRecordUrl, extractRecordIds } from '@/services/livingAppsService';
-import { enrichPersonen, enrichFortbildungsantraege, enrichRueckmeldungenDerLeitungskraefte } from '@/lib/enrich';
-import type { EnrichedPersonen, EnrichedFortbildungsantraege, EnrichedRueckmeldungenDerLeitungskraefte } from '@/types/enriched';
+import { enrichFortbildungsantraege, enrichRueckmeldungenDerLeitungskraefte } from '@/lib/enrich';
+import type { EnrichedFortbildungsantraege, EnrichedRueckmeldungenDerLeitungskraefte } from '@/types/enriched';
 import { useDashboardData } from '@/hooks/useDashboardData';
 import {
   useRecordOverlayStack, RecordOverlayHost, RecordHeader,
@@ -80,7 +80,7 @@ import { formatDate } from '@/lib/formatters';
 // The host resolves enrichment itself; pages pass raw records everywhere.
 export type OverlayItem =
   | { type: 'standorte'; record: Standorte }
-  | { type: 'personen'; record: EnrichedPersonen }
+  | { type: 'personen'; record: Personen }
   | { type: 'fortbildungsantraege'; record: EnrichedFortbildungsantraege }
   | { type: 'rueckmeldungenDerLeitungskraefte'; record: EnrichedRueckmeldungenDerLeitungskraefte };
 
@@ -120,7 +120,7 @@ export interface EntityCrud {
   /** The display-ready array per entity: Enriched* where an enrich function
    *  exists, the raw array otherwise. One key per entity so no page has to
    *  know which is which. Reuse these; never re-enrich in the page. */
-  enriched: { standorte: Standorte[]; personen: EnrichedPersonen[]; fortbildungsantraege: EnrichedFortbildungsantraege[]; rueckmeldungenDerLeitungskraefte: EnrichedRueckmeldungenDerLeitungskraefte[] };
+  enriched: { standorte: Standorte[]; personen: Personen[]; fortbildungsantraege: EnrichedFortbildungsantraege[]; rueckmeldungenDerLeitungskraefte: EnrichedRueckmeldungenDerLeitungskraefte[] };
 }
 
 export function useEntityCrud(data: EntityCrudData, options?: EntityCrudOptions): EntityCrud {
@@ -134,7 +134,6 @@ export function useEntityCrud(data: EntityCrudData, options?: EntityCrudOptions)
   const [rueckmeldungenDerLeitungskraefteDialog, setRueckmeldungenDerLeitungskraefteDialog] = useState<{ defaults?: RueckmeldungenDerLeitungskraefteDialogDefaults; editing?: RueckmeldungenDerLeitungskraefte } | null>(null);
   // „Vorhandene wählen" für den Listenfeld-Rückbezug fortbildungsantraege.weitere_leitungskraefte → personen: hält die Hub-record_id.
   const [pickPersonenFortbildungsantraegeWeitereLeitungskraefte, setPickPersonenFortbildungsantraegeWeitereLeitungskraefte] = useState<string | null>(null);
-  const enrichedPersonen = useMemo(() => enrichPersonen(data.personen, { standorteMap: data.standorteMap }), [data.personen, data.standorteMap]);
   const enrichedFortbildungsantraege = useMemo(() => enrichFortbildungsantraege(data.fortbildungsantraege, { personenMap: data.personenMap }), [data.fortbildungsantraege, data.personenMap]);
   const enrichedRueckmeldungenDerLeitungskraefte = useMemo(() => enrichRueckmeldungenDerLeitungskraefte(data.rueckmeldungenDerLeitungskraefte, { fortbildungsantraegeMap: data.fortbildungsantraegeMap, personenMap: data.personenMap }), [data.rueckmeldungenDerLeitungskraefte, data.fortbildungsantraegeMap, data.personenMap]);
 
@@ -170,9 +169,7 @@ export function useEntityCrud(data: EntityCrudData, options?: EntityCrudOptions)
   }
 
   function detailPersonen(record: Personen, push = false) {
-    const rec = enrichedPersonen.find(r => r.record_id === record.record_id);
-    if (!rec) return;
-    const item: OverlayItem = { type: 'personen', record: rec };
+    const item: OverlayItem = { type: 'personen', record };
     if (push) overlay.push(item); else overlay.replace(item);
   }
 
@@ -307,7 +304,6 @@ export function useEntityCrud(data: EntityCrudData, options?: EntityCrudOptions)
         onSubmit={submitPersonen}
         defaultValues={personenDialog?.defaults}
         recordId={personenDialog?.editing?.record_id}
-        standorteList={data.standorte}
         enablePhotoScan={AI_PHOTO_SCAN['Personen']}
         enablePhotoLocation={AI_PHOTO_LOCATION['Personen']}
       />
@@ -353,9 +349,6 @@ export function useEntityCrud(data: EntityCrudData, options?: EntityCrudOptions)
                 <RecordHeader title={displayNameOf('standorte', top.record.fields as Record<string, unknown>) || appLabel('standorte')} subtitle={undefined} />
                 <StandorteDetails
                   record={top.record}
-                  personenList={data.personen}
-                  onOpenPersonen={(r) => detailPersonen(r, true)}
-                  onAddPersonen={perms.canWrite('personen') ? () => setPersonenDialog({ defaults: { standort: createRecordUrl(APP_IDS.STANDORTE, top.record.record_id) } }) : undefined}
                 />
               </>
             );
@@ -366,8 +359,6 @@ export function useEntityCrud(data: EntityCrudData, options?: EntityCrudOptions)
                 <RecordHeader title={displayNameOf('personen', top.record.fields as Record<string, unknown>) || appLabel('personen')} subtitle={undefined} />
                 <PersonenDetails
                   record={top.record}
-                  standorteList={data.standorte}
-                  onOpenStandorte={(r) => detailStandorte(r, true)}
                   fortbildungsantraegeAntragstellerList={data.fortbildungsantraege}
                   onOpenFortbildungsantraegeAntragsteller={(r) => detailFortbildungsantraege(r, true)}
                   onAddFortbildungsantraegeAntragsteller={perms.canWrite('fortbildungsantraege') ? () => setFortbildungsantraegeDialog({ defaults: { antragsteller: createRecordUrl(APP_IDS.PERSONEN, top.record.record_id) } }) : undefined}
@@ -461,6 +452,6 @@ export function useEntityCrud(data: EntityCrudData, options?: EntityCrudOptions)
       openDetail: (record: RueckmeldungenDerLeitungskraefte) => detailRueckmeldungenDerLeitungskraefte(record, false),
       canWrite: perms.canWrite('rueckmeldungen_der_leitungskraefte'),
     },
-    enriched: { standorte: data.standorte, personen: enrichedPersonen, fortbildungsantraege: enrichedFortbildungsantraege, rueckmeldungenDerLeitungskraefte: enrichedRueckmeldungenDerLeitungskraefte },
+    enriched: { standorte: data.standorte, personen: data.personen, fortbildungsantraege: enrichedFortbildungsantraege, rueckmeldungenDerLeitungskraefte: enrichedRueckmeldungenDerLeitungskraefte },
   };
 }

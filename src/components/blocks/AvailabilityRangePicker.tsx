@@ -81,6 +81,8 @@ interface AvailabilityRangePickerProps {
   unit?: 'nights' | 'days';
   /** Any of the picker's own words, when the unit defaults do not fit. */
   texts?: Partial<{ pickStart: string; pickEnd: string; minHint: string }>;
+  /** The form's id for the pair (`form.range(…)` passes it): an error summary's link lands here. */
+  id?: string;
 }
 
 export function AvailabilityRangePicker({
@@ -93,6 +95,7 @@ export function AvailabilityRangePicker({
   legend = true,
   unit = 'nights',
   texts,
+  id,
 }: AvailabilityRangePickerProps) {
   const words = {
     pickStart: texts?.pickStart ?? (unit === 'days' ? t('arp_pick_start') : t('arp_pick_arrival')),
@@ -144,7 +147,7 @@ export function AvailabilityRangePicker({
     // Two 7×40px months need ~610px; inside the public page's 640px card the
     // second month was clipped by the card's overflow (live: "one month").
     // Below @2xl (672px) one month renders and the arrows page through.
-    <div className="@container space-y-3" data-journey-range="">
+    <div className="@container space-y-3 outline-none" data-journey-range="" id={id} tabIndex={id ? -1 : undefined}>
       <div className="flex items-center justify-between gap-2">
         <p className="text-sm text-muted-foreground" aria-live="polite">
           {value.from && value.to
@@ -241,6 +244,7 @@ export function AvailabilityRangePicker({
                       type="button"
                       disabled={past}
                       data-day={iso}
+                      data-blocked={nightBlocked ? '' : undefined}
                       aria-label={format(d, 'PPP', { locale })}
                       aria-pressed={isFrom || isTo}
                       className={`h-10 w-10 text-sm flex items-center justify-center transition-colors ${shape} ${cls}`}

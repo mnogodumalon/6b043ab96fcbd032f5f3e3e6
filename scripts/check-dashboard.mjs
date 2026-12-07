@@ -440,7 +440,7 @@ if (gridIdx >= 0) {
 // owner's prompt asked for). The page opens the flow for the record:
 // flowActionFor(entity, field, id, value) from '@/config/plan'.
 {
-  const OWNED = {"updateFortbildungsantraegeEntry": {"entity": "fortbildungsantraege", "fields": {"genehmigung_vorschlag": [{"slug": "stellungnahme-erfassen"}], "kategorie": [{"slug": "stellungnahme-erfassen"}], "fortbildungstage": [{"slug": "stellungnahme-erfassen"}], "fortbildungsstunden": [{"slug": "stellungnahme-erfassen"}], "dienstbefreiung_tage": [{"slug": "stellungnahme-erfassen"}], "dienstbefreiung_stunden": [{"slug": "stellungnahme-erfassen"}], "kostenuebernahme": [{"slug": "stellungnahme-erfassen"}], "eigenanteil": [{"slug": "stellungnahme-erfassen"}], "restanspruch_tage": [{"slug": "stellungnahme-erfassen"}], "beginn_zeitraum": [{"slug": "stellungnahme-erfassen"}], "bemerkung": [{"slug": "stellungnahme-erfassen"}], "weitere_leitungskraefte": [{"slug": "stellungnahme-erfassen"}], "genehmigt_am": [{"slug": "antrag-genehmigen"}], "mitteilung_antragsteller": [{"slug": "antrag-genehmigen"}], "status": [{"slug": "antrag-genehmigen", "value": "genehmigt"}, {"slug": "antrag-genehmigen", "value": "abgelehnt"}, {"slug": "antrag-genehmigen", "value": "ueberarbeitung"}]}}};
+  const OWNED = {"updateFortbildungsantraegeEntry": {"entity": "fortbildungsantraege", "fields": {"bemerkung": [{"slug": "stellungnahme-erfassen"}], "kategorie": [{"slug": "stellungnahme-erfassen"}], "eigenanteil": [{"slug": "stellungnahme-erfassen"}], "beginn_zeitraum": [{"slug": "stellungnahme-erfassen"}], "fortbildungstage": [{"slug": "stellungnahme-erfassen"}], "kostenuebernahme": [{"slug": "stellungnahme-erfassen"}], "restanspruch_tage": [{"slug": "stellungnahme-erfassen"}], "fortbildungsstunden": [{"slug": "stellungnahme-erfassen"}], "dienstbefreiung_tage": [{"slug": "stellungnahme-erfassen"}], "genehmigung_vorschlag": [{"slug": "stellungnahme-erfassen"}], "dienstbefreiung_stunden": [{"slug": "stellungnahme-erfassen"}], "weitere_leitungskraefte": [{"slug": "stellungnahme-erfassen"}], "genehmigt_am": [{"slug": "antrag-genehmigen"}], "mitteilung_antragsteller": [{"slug": "antrag-genehmigen"}], "status": [{"slug": "antrag-genehmigen", "value": "genehmigt"}]}}};
   const callRe = /\b(update\w+Entry)\s*\(/g;
   let m;
   const hits = [];
@@ -472,7 +472,7 @@ if (gridIdx >= 0) {
 // says „not available“ (Abnahme 5, 04.11.2026: the moderation board's move to
 // FREIGEGEBEN never reached the built flow).
 {
-  const OWNED = {"updateFortbildungsantraegeEntry": {"entity": "fortbildungsantraege", "fields": {"genehmigung_vorschlag": [{"slug": "stellungnahme-erfassen"}], "kategorie": [{"slug": "stellungnahme-erfassen"}], "fortbildungstage": [{"slug": "stellungnahme-erfassen"}], "fortbildungsstunden": [{"slug": "stellungnahme-erfassen"}], "dienstbefreiung_tage": [{"slug": "stellungnahme-erfassen"}], "dienstbefreiung_stunden": [{"slug": "stellungnahme-erfassen"}], "kostenuebernahme": [{"slug": "stellungnahme-erfassen"}], "eigenanteil": [{"slug": "stellungnahme-erfassen"}], "restanspruch_tage": [{"slug": "stellungnahme-erfassen"}], "beginn_zeitraum": [{"slug": "stellungnahme-erfassen"}], "bemerkung": [{"slug": "stellungnahme-erfassen"}], "weitere_leitungskraefte": [{"slug": "stellungnahme-erfassen"}], "genehmigt_am": [{"slug": "antrag-genehmigen"}], "mitteilung_antragsteller": [{"slug": "antrag-genehmigen"}], "status": [{"slug": "antrag-genehmigen", "value": "genehmigt"}, {"slug": "antrag-genehmigen", "value": "abgelehnt"}, {"slug": "antrag-genehmigen", "value": "ueberarbeitung"}]}}};
+  const OWNED = {"updateFortbildungsantraegeEntry": {"entity": "fortbildungsantraege", "fields": {"bemerkung": [{"slug": "stellungnahme-erfassen"}], "kategorie": [{"slug": "stellungnahme-erfassen"}], "eigenanteil": [{"slug": "stellungnahme-erfassen"}], "beginn_zeitraum": [{"slug": "stellungnahme-erfassen"}], "fortbildungstage": [{"slug": "stellungnahme-erfassen"}], "kostenuebernahme": [{"slug": "stellungnahme-erfassen"}], "restanspruch_tage": [{"slug": "stellungnahme-erfassen"}], "fortbildungsstunden": [{"slug": "stellungnahme-erfassen"}], "dienstbefreiung_tage": [{"slug": "stellungnahme-erfassen"}], "genehmigung_vorschlag": [{"slug": "stellungnahme-erfassen"}], "dienstbefreiung_stunden": [{"slug": "stellungnahme-erfassen"}], "weitere_leitungskraefte": [{"slug": "stellungnahme-erfassen"}], "genehmigt_am": [{"slug": "antrag-genehmigen"}], "mitteilung_antragsteller": [{"slug": "antrag-genehmigen"}], "status": [{"slug": "antrag-genehmigen", "value": "genehmigt"}]}}};
   const owned = new Set();
   for (const own of Object.values(OWNED)) for (const f of Object.keys(own.fields)) owned.add(`${own.entity}.${f}`);
   const dead = [];
@@ -484,6 +484,51 @@ if (gridIdx >= 0) {
   if (dead.length) {
     const known = [...owned].join(', ') || 'none';
     errors.push(`flowActionFor names a change no flow of the plan owns — it is always null, the control can never act. Flows own: ${known}. Use one of them, or write the field directly only if the plan lets the overview write it (plan.dashboard.writes):\n  ` + dead.join('\n  '));
+  }
+}
+
+// 25c. A link to a flow names a flow that exists. 23.11.2026 (Essensplaner): the
+// plan had no flow for a look-up task, the overview agent guessed
+// '#/intents/was-esse-ich-jetzt' and the largest tile led to „Diese Seite gibt
+// es nicht“ — check-intents 8 reads only the flow pages. Known = the plan's
+// flows (their routes are wired after this page is written) plus every flow
+// already routed (a page job's flow the plan file here does not know yet).
+// No plan: nothing is known at this point, nothing is judged.
+{
+  const PLAN_FLOWS = ["fortbildung-beantragen", "stellungnahme-erfassen", "rueckmeldung-geben", "antrag-genehmigen"];
+  if (PLAN_FLOWS !== null) {
+    const known = new Set(PLAN_FLOWS);
+    for (const f of ['src/App.tsx', 'src/config/intents.ts']) {
+      if (!existsSync(f)) continue;
+      for (const m of readFileSync(f, 'utf8').matchAll(/['"`]\/?intents\/([a-z0-9-]+)['"`]/g)) known.add(m[1]);
+    }
+    const walk = (dir) => {
+      let out = [];
+      if (!existsSync(dir)) return out;
+      for (const n of readdirSync(dir, { withFileTypes: true })) {
+        const full = join(dir, n.name);
+        if (n.isDirectory()) { if (!['intents', 'public', 'ui'].includes(n.name)) out = out.concat(walk(full)); }
+        else if (/\.tsx?$/.test(n.name) && !n.name.endsWith('.example.tsx')) out.push(full);
+      }
+      return out;
+    };
+    const files = [...new Set([FILE, ...walk('src/pages'), ...walk('src/components/custom'), ...walk('src/components/overview')])]
+      .filter(f => f === FILE || existsSync(f));
+    const dead = [];
+    for (const file of files) {
+      const raw = file === FILE ? src : readFileSync(file, 'utf8');
+      const text = file === FILE ? code : stripCommentsKeepLayout(raw);
+      const rawLines = raw.split('\n');
+      for (const m of text.matchAll(/#\/intents\/([a-z0-9-]+)/g)) {
+        if (known.has(m[1])) continue;
+        const line = text.slice(0, m.index).split('\n').length;
+        dead.push(`${file === FILE ? '' : file + ' '}line ${line}: ${(rawLines[line - 1] || '').trim()}`);
+      }
+    }
+    if (dead.length) {
+      const list = [...known].map(s => `'#/intents/${s}'`).join(', ') || 'none';
+      errors.push(`A link to a flow that does not exist — it leads to „Diese Seite gibt es nicht“. The flows of this application are: ${list}. Link only to these; a task without a flow is built INTO this page (choices as filters, the matching records as a list, a click opens the record):\n  ` + dead.join('\n  '));
+    }
   }
 }
 
@@ -765,6 +810,23 @@ if (gridIdx >= 0) {
       noPage.push(`${file}:${line}: ${ent} has the pages ${LINK_PAGES[ent].join(', ')} — say which one: page="<slug>"`);
     }
   }
+  // 27c. 26.11.2026: the plan's public pages have BOUND components (widgets/JoinQr) — a hand-named
+  // entity or slug is how a QR asked for a page that has no link to that entity. A warning: an
+  // overview written before the bound components must not block its next change.
+  const JOIN_PAGES = [];
+  if (JOIN_PAGES.length) {
+    const byHand = [];
+    for (const file of files) {
+      if (file.startsWith('src/pages/views/')) continue;   // gate 30b judges the plan's views
+      const text = file === FILE ? code : stripCommentsKeepLayout(readFileSync(file, 'utf8'));
+      for (const m of text.matchAll(/<PublicPageQr\b|\busePublicPageLink\(/g)) {
+        byHand.push(`${file}:${text.slice(0, m.index).split('\n').length}`);
+      }
+    }
+    if (byHand.length) {
+      warnings.push(`A QR / link to a public page is named by hand — use the plan's bound component (src/components/widgets/JoinQr.tsx) instead (${JOIN_PAGES.map(p => `<${p.component}${p.entity ? ' recordId={…}' : ''} /> → ${p.slug}`).join(', ')}):\n  ` + byHand.join('\n  '));
+    }
+  }
   if (noPage.length) {
     errors.push(`A QR code goes to the FIRST public page of its entity unless it names one — with several, pass page="<slug>" (<PublicPageQr entity="…" recordId={…} page="…" />, usePublicPageLink(entity, id, page)):\n  ` + noPage.join('\n  '));
   }
@@ -837,6 +899,7 @@ if (gridIdx >= 0) {
   const VIEWS = 'src/pages/views';
   const VIEW_EDITS = {};
   const VIEW_QR = new Set([]);
+  const VIEW_JOIN = {};
   const VIEW_COMPOSE = {};
   const RECORD_VIEWS = {};
   const walkViews = (dir) => {
@@ -865,7 +928,23 @@ if (gridIdx >= 0) {
       if (/KLAR_VIEW_PLACEHOLDER/.test(vsrc) && /Diese Ansicht wird noch gebaut\./.test(vsrc)) {
         errors.push(`${file}: still the generated placeholder — build the view the plan orders (its header lists ROUTE, READS, SHOWS, EDITS, JOIN and the CONTRACT), then drop the placeholder sentence and the KLAR_VIEW_PLACEHOLDER token.`);
       }
-      if (VIEW_QR.has(file) && !/\b(?:PublicPageQr|usePublicPageLink)\b/.test(stripCommentsKeepLayout(vsrc))) {
+      // 30b. the view's QR is BOUND to its page by the plan (26.11.2026, customer build 6b07feca…:
+      // `usePublicPageLink('interaktionen', id)` for a page without a link parameter found no page
+      // and the view said „noch nicht veröffentlicht“ over a published one)
+      const bind = VIEW_JOIN[file];
+      const vcode = stripCommentsKeepLayout(vsrc);
+      if (bind && !/KLAR_VIEW_PLACEHOLDER/.test(vsrc)) {
+        const bound = new RegExp(`<${bind.component}\\b|\\b${bind.hook}\\(`).test(vcode);
+        const byHand = /<PublicPageQr\b|\busePublicPageLink\(/.test(vcode);
+        const place = `<${bind.component}${bind.entity ? ' recordId={<id of the ' + bind.entity + ' record>}' : ''} /> (exported by src/components/widgets/JoinQr.tsx)`;
+        if (!bound && byHand && !bind.entity && !new RegExp(`['"]${bind.slug}['"]`).test(vcode)) {
+          errors.push(`${file}: the QR is asked for by an entity, but the plan's page „${bind.slug}“ is one link for everybody (no link parameter) — no page will match and the view shows „noch nicht veröffentlicht“. Place ${place}; it takes no entity and no record.`);
+        } else if (!bound && byHand) {
+          warnings.push(`${file}: the QR names its page by hand — the plan binds this view to „${bind.slug}“: place ${place}.`);
+        } else if (!bound) {
+          errors.push(`${file}: the plan's view shows a QR code — place ${place}; never a record's link field, never <QrCode value=…> by hand.`);
+        }
+      } else if (VIEW_QR.has(file) && !/\b(?:PublicPageQr|usePublicPageLink)\b/.test(vcode)) {
         errors.push(`${file}: the plan's view shows a QR code — build it from the public page: <PublicPageQr entity="…" recordId={…} /> (import { PublicPageQr } from '@/components/widgets/PublicPageQr'), never from a record's link field.`);
       }
       // 34. EF-28: the editor keeps its own height — a container around it that may shrink
@@ -904,6 +983,14 @@ if (gridIdx >= 0) {
         }
         if (/\.records\[0\]/.test(code) && !/\blimit\s*:\s*1\b/.test(code)) {
           errors.push(`${file}: \`records[0]\` picks the first record app-wide — this view shows the record ?record= names (records.find(r => r.record_id === pinned)).`);
+        }
+      }
+      // 31b. „Neu zusammenführen“ reads its sources again (26.11.2026: a view loads its lists once,
+      // the click composed from that state and a feedback that had arrived since was never in the text)
+      {
+        const vc = stripCommentsKeepLayout(vsrc);
+        if (/<ViewTextEditor\b/.test(vc) && /\bcompose=\{/.test(vc) && !/\brefresh=\{/.test(vc)) {
+          errors.push(`${file}: the composing <ViewTextEditor> has no \`refresh\` — pass the reads' reload so „Neu zusammenführen“ composes from what is there NOW: refresh={() => Promise.all([a.reload(), b.reload()])} (every useLiveRecords the compose reads).`);
         }
       }
       // 31. a view that composes its text (N2): compose is filled, and something opens it in a new tab

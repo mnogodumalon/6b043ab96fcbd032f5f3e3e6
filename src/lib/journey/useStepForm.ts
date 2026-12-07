@@ -142,6 +142,44 @@ export interface FileProps {
   describedBy?: string;
 }
 
+/** Binding for a geo field — spread onto <GeoField>: a point with its name, or null. */
+export interface GeoProps {
+  id: string;
+  name: string;
+  value: { lat: number; long: number; info: string } | null;
+  onChange: (value: { lat: number; long: number; info: string } | null) => void;
+  required: boolean;
+  invalid: boolean;
+  describedBy?: string;
+}
+
+/** Binding for a control the page draws ITSELF (a map with a pin, a timeline, a
+ *  seat plan) — `const place = form.input<Point>('standort', { start: mapCentre })`.
+ *
+ *  The control gets its data ready and reports ONE value back; the form saves it.
+ *  `value` is what the person chose (null until then). `start` is where the
+ *  control opens — a map's centre, today on a timeline: it is handed straight
+ *  back and NEVER stored, so a place nobody tapped is never saved (live: a flow
+ *  wrote the map's starting point into every record). Call `choose` only from
+ *  the person's own action (a tap, a drag end, a button) — never from an effect. */
+export interface InputProps<V = unknown> {
+  id: string;
+  name: string;
+  /** What the person chose; null while nothing is chosen. */
+  value: V | null;
+  /** Where the control opens. Never stored, never sent. */
+  start: V | undefined;
+  /** True once the person chose a value. */
+  chosen: boolean;
+  /** The person's choice. `label` is what the review shows for it. */
+  choose(value: V, label?: string): void;
+  /** Take the choice back — a required field holds the step again. */
+  clear(): void;
+  required: boolean;
+  invalid: boolean;
+  describedBy?: string;
+}
+
 export interface FieldProps {
   id: string;
   name: string;
@@ -215,6 +253,8 @@ export interface RangeProps {
   onChange: (range: { from: string | null; to: string | null }) => void;
   blocked: Array<{ start: string; end?: string | null }>;
   minNights: number;
+  /** the pair's id (the start field's): an error of either end links here */
+  id: string;
 }
 
 /** `set`'s arguments by field: an applookup field takes the record's display
@@ -259,6 +299,10 @@ export interface StepForm<E extends EntityKey = EntityKey> {
   record(key: string): RecordProps;
   /** Binding for a file field (`<FileField {...form.file('beleg')} />`); the chosen file travels in the create as a data URL. */
   file(key: string): FileProps;
+  /** Binding for a geo field (`<GeoField {...form.geo('standort')} />`): the device's position or a found address, always with its `info`. */
+  geo(key: string): GeoProps;
+  /** Binding for a control the page draws itself — see InputProps. `start` is never stored. */
+  input<V = unknown>(key: string, opts?: { start?: V }): InputProps<V>;
   /** Binding for a multipleapplookup: the value is a `string[]` of record ids,
    *  required means "at least one". `labelOf` (the pick's `useRecordSearch`)
    *  teaches the form the display names the summary shows. */
@@ -393,6 +437,10 @@ export function useStepForm<E extends EntityKey>(entity: E, options: StepFormOpt
   // payload() reads the latest values, whichever render's object is asked.
   const valuesRef = useRef(values);
   valuesRef.current = values;
+  // the CURRENT field list too: a plan memoised over an earlier render's form must send the fields asked
+  // now (gap b: „Firma“ shown after „Gewerbe“ was chosen went missing from the send — the EF-38 class)
+  const keysRef = useRef(keys);
+  keysRef.current = keys;
   // Every change goes through `commit`: the ref is current in the SAME tick, before React
   // re-rendered. A click that follows a change at once (a date picked, then „Hinzufügen“), or
   // a handler kept from an earlier render, validates and reads what is in the fields NOW —
@@ -553,6 +601,41 @@ export function useStepForm<E extends EntityKey>(entity: E, options: StepFormOpt
     };
   };
 
+  const geo = (key: string): GeoProps => {
+    const raw = values[key] as { lat?: unknown; long?: unknown; info?: unknown } | null | undefined;
+    const err = visibleError(key);
+    const point = raw && typeof raw === 'object' && typeof raw.lat === 'number' && typeof raw.long === 'number'
+      ? { lat: raw.lat, long: raw.long, info: typeof raw.info === 'string' ? raw.info : '' }
+      : null;
+    return {
+      id: fieldId(key),
+      name: key,
+      value: point,
+      onChange: next => { set(key, next ?? null); touch(key); },
+      required: isRequired(key),
+      invalid: Boolean(err),
+      describedBy: err ? errorId(key) : undefined,
+    };
+  };
+
+  const input = <V,>(key: string, opts?: { start?: V }): InputProps<V> => {
+    const raw = values[key];
+    const err = visibleError(key);
+    const filled = !isUnfilled(entity, key, raw);
+    return {
+      id: fieldId(key),
+      name: key,
+      value: filled ? (raw as V) : null,
+      start: opts?.start,
+      chosen: filled,
+      choose: (next, label) => { set(key, next, label); touch(key); },
+      clear: () => { set(key, null); touch(key); },
+      required: isRequired(key),
+      invalid: Boolean(err),
+      describedBy: err ? errorId(key) : undefined,
+    };
+  };
+
   const field = (key: string): FieldProps => {
     const rule = rules[key];
     const raw = values[key];
@@ -667,6 +750,7 @@ export function useStepForm<E extends EntityKey>(entity: E, options: StepFormOpt
       },
       blocked: opts.blocked ?? [],
       minNights: opts.minNights ?? 1,
+      id: fieldId(fromKey),
     };
   };
 
@@ -674,7 +758,8 @@ export function useStepForm<E extends EntityKey>(entity: E, options: StepFormOpt
     .filter(k => attempted[k])
     .map(k => ({ key: k, message: messageFor(k, values) }))
     .filter((e): e is { key: string; message: string } => Boolean(e.message))
-    .map(e => ({ key: e.key, label: labelOf(entity, e.key), message: e.message, fieldId: fieldId(e.key) }));
+    // a range's end has no input of its own: its error links to the picker (the start's id)
+    .map(e => ({ key: e.key, label: labelOf(entity, e.key), message: e.message, fieldId: fieldId(rangeEndingAt(e.key)?.from ?? e.key) }));
 
   const missing = keys.filter(k => bound(k) && isRequired(k) && isUnfilled(entity, k, values[k])).map(k => titleOf(k));
 
@@ -687,7 +772,7 @@ export function useStepForm<E extends EntityKey>(entity: E, options: StepFormOpt
     });
     const firstBad = target.find(k => messageFor(k, valuesRef.current));
     if (firstBad) {
-      focusById(fieldId(firstBad));
+      focusById(fieldId(rangeEndingAt(firstBad)?.from ?? firstBad));
       return false;
     }
     return true;
@@ -739,7 +824,7 @@ export function useStepForm<E extends EntityKey>(entity: E, options: StepFormOpt
   const payload = (): FormValues => {
     const values = valuesRef.current;
     const out: FormValues = {};
-    for (const key of keys) {
+    for (const key of keysRef.current) {
       // a file is not writable as a value — but a file the person CHOSE here
       // travels as a data URL and the platform stores it (lib/journey/upload)
       if (rules[key] && !rules[key].writable && !(rules[key].kind === 'file' && isUploadValue(values[key]))) continue;
@@ -774,6 +859,8 @@ export function useStepForm<E extends EntityKey>(entity: E, options: StepFormOpt
     reset,
     field,
     file,
+    geo,
+    input,
     number,
     date,
     choice,

@@ -10,6 +10,18 @@ export type LookupValue = { key: string; label: string };
  *  error messages (a plain primitive alias gets normalized away). */
 export type RecordUrl = string & {};
 export type GeoLocation = { lat: number; long: number; info?: string };
+/** A geo value as the REST API takes it on WRITE: `info` is required there
+ *  (400 illegal_field_value "must contain the key 'info'" without it). A point
+ *  nobody named — the device's position, a map click — is named by its
+ *  coordinates. Every write path calls this (service, public client); anything
+ *  that is not a point passes through untouched. */
+export function geoForWire(v: unknown): unknown {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return v;
+  const g = v as { lat?: unknown; long?: unknown; info?: unknown };
+  if (typeof g.lat !== 'number' || typeof g.long !== 'number') return v;
+  if (typeof g.info === 'string' && g.info.trim()) return v;
+  return { ...g, info: `${g.lat.toFixed(5)}, ${g.long.toFixed(5)}` };
+}
 
 export type AttachmentType = 'file' | 'note' | 'url' | 'json';
 export interface Attachment {
@@ -60,7 +72,7 @@ export interface Personen {
     email?: string;
     rolle?: LookupValue;
     abteilung?: string;
-    standort?: RecordUrl; // applookup -> URL zu 'Standorte' Record
+    standort?: LookupValue;
   };
 }
 
@@ -146,10 +158,11 @@ export const APP_IDS = {
 
 export const LOOKUP_OPTIONS: Record<string, Record<string, {key: string, label: string}[]>> = {
   'personen': {
-    rolle: [{ key: "leitungskraft", get label() { return lookupLabel('personen', 'rolle', "leitungskraft") ?? "Leitungskraft"; } }, { key: "sachbearbeitung", get label() { return lookupLabel('personen', 'rolle', "sachbearbeitung") ?? "Sachbearbeitung Fortbildung"; } }],
+    rolle: [{ key: "leitungskraft", get label() { return lookupLabel('personen', 'rolle', "leitungskraft") ?? "Leitungskraft"; } }, { key: "sachbearbeitung", get label() { return lookupLabel('personen', 'rolle', "sachbearbeitung") ?? "Sachbearbeitung Fortbildung"; } }, { key: "mitarbeiter", get label() { return lookupLabel('personen', 'rolle', "mitarbeiter") ?? "Mitarbeiter*in"; } }, { key: "sonstiges", get label() { return lookupLabel('personen', 'rolle', "sonstiges") ?? "Sonstiges"; } }],
+    standort: [{ key: "ortenau", get label() { return lookupLabel('personen', 'standort', "ortenau") ?? "Ortenau"; } }, { key: "stuttgart", get label() { return lookupLabel('personen', 'standort', "stuttgart") ?? "Stuttgart"; } }, { key: "aschaffenburg", get label() { return lookupLabel('personen', 'standort', "aschaffenburg") ?? "Aschaffenburg"; } }, { key: "sonstige", get label() { return lookupLabel('personen', 'standort', "sonstige") ?? "Sonstige"; } }],
   },
   'fortbildungsantraege': {
-    status: [{ key: "antrag_gestellt", get label() { return lookupLabel('fortbildungsantraege', 'status', "antrag_gestellt") ?? "Antrag gestellt"; } }, { key: "stellungnahme", get label() { return lookupLabel('fortbildungsantraege', 'status', "stellungnahme") ?? "Stellungnahme Vorgesetzte/r"; } }, { key: "abstimmung", get label() { return lookupLabel('fortbildungsantraege', 'status', "abstimmung") ?? "Abstimmung Leitungskräfte"; } }, { key: "ueberarbeitung", get label() { return lookupLabel('fortbildungsantraege', 'status', "ueberarbeitung") ?? "Überarbeitung"; } }, { key: "genehmigt", get label() { return lookupLabel('fortbildungsantraege', 'status', "genehmigt") ?? "Genehmigt"; } }, { key: "abgelehnt", get label() { return lookupLabel('fortbildungsantraege', 'status', "abgelehnt") ?? "Abgelehnt"; } }, { key: "abrechnung", get label() { return lookupLabel('fortbildungsantraege', 'status', "abrechnung") ?? "Abrechnung"; } }, { key: "zahlung_offen", get label() { return lookupLabel('fortbildungsantraege', 'status', "zahlung_offen") ?? "Zahlung offen"; } }, { key: "abgeschlossen", get label() { return lookupLabel('fortbildungsantraege', 'status', "abgeschlossen") ?? "Abgeschlossen"; } }],
+    status: [{ key: "beantragt", get label() { return lookupLabel('fortbildungsantraege', 'status', "beantragt") ?? "Beantragt"; } }, { key: "genehmigt", get label() { return lookupLabel('fortbildungsantraege', 'status', "genehmigt") ?? "Genehmigt"; } }, { key: "abgewiesen", get label() { return lookupLabel('fortbildungsantraege', 'status', "abgewiesen") ?? "Abgewiesen"; } }, { key: "abgeschlossen", get label() { return lookupLabel('fortbildungsantraege', 'status', "abgeschlossen") ?? "Abgeschlossen"; } }],
     genehmigung_vorschlag: [{ key: "ja", get label() { return lookupLabel('fortbildungsantraege', 'genehmigung_vorschlag', "ja") ?? "Ja"; } }, { key: "nein", get label() { return lookupLabel('fortbildungsantraege', 'genehmigung_vorschlag', "nein") ?? "Nein"; } }],
     kategorie: [{ key: "kategorie_1", get label() { return lookupLabel('fortbildungsantraege', 'kategorie', "kategorie_1") ?? "Kategorie 1"; } }, { key: "kategorie_2", get label() { return lookupLabel('fortbildungsantraege', 'kategorie', "kategorie_2") ?? "Kategorie 2"; } }, { key: "kategorie_3", get label() { return lookupLabel('fortbildungsantraege', 'kategorie', "kategorie_3") ?? "Kategorie 3"; } }, { key: "fachtag", get label() { return lookupLabel('fortbildungsantraege', 'kategorie', "fachtag") ?? "Fachtag"; } }],
     zahlungsart: [{ key: "eigenanteil_anfordern", get label() { return lookupLabel('fortbildungsantraege', 'zahlungsart', "eigenanteil_anfordern") ?? "Eigenanteil wird angefordert"; } }, { key: "restbetrag_ueberweisen", get label() { return lookupLabel('fortbildungsantraege', 'zahlungsart', "restbetrag_ueberweisen") ?? "Restbetrag wird überwiesen"; } }, { key: "keine_zahlung", get label() { return lookupLabel('fortbildungsantraege', 'zahlungsart', "keine_zahlung") ?? "Keine Zahlung nötig"; } }],
@@ -177,7 +190,7 @@ export const FIELD_TYPES: Record<string, Record<string, string>> = {
     'email': 'string/email',
     'rolle': 'lookup/radio',
     'abteilung': 'string/text',
-    'standort': 'applookup/select',
+    'standort': 'lookup/select',
   },
   'fortbildungsantraege': {
     'antragsteller': 'applookup/select',

@@ -30,7 +30,7 @@ export default function AntragGenehmigenPage() {
     where: {
       fortbildungsantraege: r => {
         const key = fieldLookup(r, 'status')?.key;
-        return key === 'abstimmung' || key === 'ueberarbeitung';
+        return key === 'beantragt';
       },
     },
   });

@@ -6,6 +6,7 @@ import { locale, onLocaleChange, syncProfileLocale, t } from '@/i18n';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { ErrorBusProvider } from '@/components/ErrorBus';
 import { IntentPolicyLoader } from '@/components/IntentPolicyLoader';
+import { FLOW_ENTITIES } from '@/config/plan';
 // Lazy: the dashboard's chrome and pages load only when a dashboard route is
 // opened. A visitor on #/public/:slug paid for all of it (header, drawer,
 // overview, admin pages — 1068 KB main chunk, 3,8 s on a slow phone; P-2,
@@ -31,6 +32,18 @@ const PublicPage = lazy(() => import('@/pages/public/PublicPage'));
 
 function RouteNotFound() {
   const { pathname } = useLocation();
+  // a flow the plan has and this build did not ship (a button of the overview still points at it):
+  // say so instead of „Diese Seite gibt es nicht“ (C, 30.11.2026 — Werkstatt „Auftrag annehmen“)
+  const flowSlug = /^\/intents\/([a-z0-9-]+)\/?$/.exec(pathname)?.[1];
+  if (flowSlug && Object.prototype.hasOwnProperty.call(FLOW_ENTITIES, flowSlug)) {
+    return (
+      <div className="max-w-xl mx-auto mt-16 rounded-[27px] bg-card shadow-lg p-8 space-y-3" role="alert" data-flow-not-built={flowSlug}>
+        <h1 className="text-xl font-semibold tracking-tight">{t('nf_flow_title')}</h1>
+        <p className="text-sm text-muted-foreground">{t('nf_flow_message')}</p>
+        <a href="#/verwaltung/anwendung" className="inline-flex text-sm font-medium text-primary hover:underline">{t('nf_flow_link')}</a>
+      </div>
+    );
+  }
   return (
     <div className="max-w-xl mx-auto mt-16 rounded-[27px] bg-card shadow-lg p-8 space-y-3" role="alert">
       <h1 className="text-xl font-semibold tracking-tight">{t('nf_title')}</h1>

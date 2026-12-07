@@ -1,5 +1,5 @@
-import type { EnrichedFortbildungsantraege, EnrichedPersonen, EnrichedRueckmeldungenDerLeitungskraefte } from '@/types/enriched';
-import type { Fortbildungsantraege, Personen, RueckmeldungenDerLeitungskraefte, Standorte } from '@/types/app';
+import type { EnrichedFortbildungsantraege, EnrichedRueckmeldungenDerLeitungskraefte } from '@/types/enriched';
+import type { Fortbildungsantraege, Personen, RueckmeldungenDerLeitungskraefte } from '@/types/app';
 import { extractRecordId } from '@/services/livingAppsService';
 import { displayPart } from '@/lib/journey/rules';
 
@@ -11,20 +11,6 @@ function resolveDisplay(url: unknown, map: Map<string, any>, ...fields: string[]
   const r = map.get(id);
   if (!r) return '';
   return fields.map(f => displayPart(r.fields[f])).filter(Boolean).join(' ').trim();
-}
-
-interface PersonenMaps {
-  standorteMap: Map<string, Standorte>;
-}
-
-export function enrichPersonen(
-  personen: Personen[],
-  maps: PersonenMaps
-): EnrichedPersonen[] {
-  return personen.map(r => ({
-    ...r,
-    standortName: resolveDisplay(r.fields.standort, maps.standorteMap, 'bezeichnung'),
-  }));
 }
 
 interface FortbildungsantraegeMaps {

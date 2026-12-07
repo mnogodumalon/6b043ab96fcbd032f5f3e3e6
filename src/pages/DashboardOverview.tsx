@@ -18,7 +18,11 @@ import { KanbanWidget, type KanbanCard, type KanbanColumn, type KanbanTone } fro
 import { ChartWidget, type ChartRow } from '@/components/widgets/ChartWidget';
 
 // Statuses in which a training counts as approved (days are consumed)
-const CONSUMING = ['genehmigt', 'abrechnung', 'zahlung_offen', 'abgeschlossen'];
+const CONSUMING = ['genehmigt', 'abgeschlossen'];
+
+// Approved with an amount still to be paid and no payment received yet
+const isPaymentOpen = (r: EnrichedFortbildungsantraege) =>
+  lookupKey(r.fields.status) === 'genehmigt' && (r.fields.zahlungsbetrag ?? 0) > 0 && !r.fields.zahlungseingang;
 
 function tageOf(r: EnrichedFortbildungsantraege): number {
   const f = r.fields;
@@ -35,14 +39,9 @@ function kostenOf(r: EnrichedFortbildungsantraege): number {
 
 function toneForStatus(status: string | undefined): KanbanTone {
   switch (status) {
-    case 'abstimmung':
-    case 'stellungnahme':
-    case 'antrag_gestellt': return 'primary';
-    case 'ueberarbeitung': return 'warning';
-    case 'zahlung_offen': return 'warning';
-    case 'abgelehnt': return 'destructive';
-    case 'genehmigt':
-    case 'abrechnung': return 'success';
+    case 'beantragt': return 'primary';
+    case 'abgewiesen': return 'destructive';
+    case 'genehmigt': return 'success';
     default: return 'default';
   }
 }
@@ -67,7 +66,7 @@ export default function DashboardOverview({ data }: { data: DashboardData }) {
     footer: (top) => {
       if (top.type !== 'fortbildungsantraege') return undefined;
       const rec = top.record as EnrichedFortbildungsantraege;
-      if (lookupKey(rec.fields.status) === 'zahlung_offen' && !rec.fields.zahlungseingang && crud.fortbildungsantraege.canWrite) {
+      if (isPaymentOpen(rec) && crud.fortbildungsantraege.canWrite) {
         return { label: tx('Zahlung eingegangen'), onClick: () => markPaid(rec) };
       }
       return undefined;
@@ -75,7 +74,7 @@ export default function DashboardOverview({ data }: { data: DashboardData }) {
   });
   const antraege = crud.enriched.fortbildungsantraege;
 
-  const statusOf = (r: EnrichedFortbildungsantraege) => lookupKey(r.fields.status) ?? 'antrag_gestellt';
+  const statusOf = (r: EnrichedFortbildungsantraege) => lookupKey(r.fields.status) ?? 'beantragt';
   const year = clock.getFullYear();
 
   // How many Rückmeldungen each Antrag already has
@@ -101,7 +100,7 @@ export default function DashboardOverview({ data }: { data: DashboardData }) {
     const st = statusOf(r);
     const rk = rueckByAntrag.get(r.record_id);
     const who = r.antragstellerName || '—';
-    const sub = st === 'abstimmung'
+    const sub = st === 'beantragt' && (rk?.total ?? 0) > 0
       ? tx`${who} · ${rk?.zustimmung ?? 0} von ${rk?.total ?? 0} Zustimmungen`
       : `${who} · ${formatDate(r.fields.beginn)}`;
     return {
@@ -118,11 +117,9 @@ export default function DashboardOverview({ data }: { data: DashboardData }) {
   const tageThisYear = consuming
     .filter(r => r.fields.beginn?.slice(0, 4) === String(year))
     .reduce((s, r) => s + tageOf(r), 0);
-  const gesamtkosten = antraege.filter(r => statusOf(r) !== 'abgelehnt').reduce((s, r) => s + kostenOf(r), 0);
-  const abgerechnet = antraege.filter(r => r.fields.tatsaechliche_kosten != null && statusOf(r) !== 'abgelehnt')
-    .reduce((s, r) => s + (r.fields.tatsaechliche_kosten ?? 0), 0);
+  const gesamtkosten = antraege.filter(r => statusOf(r) !== 'abgewiesen').reduce((s, r) => s + kostenOf(r), 0);
 
-  const offeneZahlungen = antraege.filter(r => statusOf(r) === 'zahlung_offen' && !r.fields.zahlungseingang);
+  const offeneZahlungen = antraege.filter(isPaymentOpen);
   const offenerBetrag = offeneZahlungen.reduce((s, r) => s + (r.fields.zahlungsbetrag ?? 0), 0);
 
   const chartRows: ChartRow<EnrichedFortbildungsantraege>[] = consuming.map(r => ({ id: `fortbildungsantraege:${r.record_id}`, data: r }));
@@ -134,8 +131,7 @@ export default function DashboardOverview({ data }: { data: DashboardData }) {
   const titelListe = [...consuming].sort((a, b) => (b.fields.beginn ?? '').localeCompare(a.fields.beginn ?? ''));
 
   // Context line — names people in every branch
-  const inAbstimmung = antraege.filter(r => statusOf(r) === 'abstimmung');
-  const inUeberarbeitung = antraege.filter(r => statusOf(r) === 'ueberarbeitung');
+  const inAbstimmung = antraege.filter(r => statusOf(r) === 'beantragt');
   let context: string;
   if (antraege.length === 0) {
     context = tx`Noch kein Antrag vorhanden — stelle den ersten Fortbildungsantrag.`;
@@ -145,9 +141,6 @@ export default function DashboardOverview({ data }: { data: DashboardData }) {
   } else if (offeneZahlungen.length > 0) {
     const n = namen(offeneZahlungen.map(r => r.antragstellerName));
     context = tx`Bei ${n} ist noch eine Zahlung offen.`;
-  } else if (inUeberarbeitung.length > 0) {
-    const n = namen(inUeberarbeitung.map(r => r.antragstellerName));
-    context = tx`${n} überarbeitet den Antrag nach den Kommentaren.`;
   } else {
     const last = titelListe[0];
     context = last
@@ -165,7 +158,7 @@ export default function DashboardOverview({ data }: { data: DashboardData }) {
           <p className="mt-1 text-sm text-muted-foreground">{context}</p>
         </div>
         {canCreate && (
-          <Button onClick={() => crud.fortbildungsantraege.openCreate({ status: 'antrag_gestellt' })} className="gap-2">
+          <Button onClick={() => crud.fortbildungsantraege.openCreate({ status: 'beantragt' })} className="gap-2">
             <IconPlus size={16} className="shrink-0" />
             {tx('Neuer Antrag')}
           </Button>
@@ -178,7 +171,7 @@ export default function DashboardOverview({ data }: { data: DashboardData }) {
           <div className="flex flex-col items-center gap-3 rounded-[27px] bg-card p-8 text-center shadow-lg">
             <IconSchool size={48} className="text-muted-foreground" />
             <p className="text-sm text-muted-foreground">{tx('Hier laufen alle Fortbildungen zusammen — von der Beantragung bis zum Abschluss.')}</p>
-            <Button onClick={() => crud.fortbildungsantraege.openCreate({ status: 'antrag_gestellt' })}>{tx('Ersten Antrag stellen')}</Button>
+            <Button onClick={() => crud.fortbildungsantraege.openCreate({ status: 'beantragt' })}>{tx('Ersten Antrag stellen')}</Button>
           </div>
         ) : undefined}
         kpis={antraege.length > 0 ? (
@@ -205,7 +198,7 @@ export default function DashboardOverview({ data }: { data: DashboardData }) {
           <KanbanWidget
             cards={cards}
             columns={columns}
-            defaultCollapsed={['abgelehnt', 'abgeschlossen']}
+            defaultCollapsed={['abgewiesen', 'abgeschlossen']}
             onCardClick={card => {
               const rec = antraege.find(r => r.record_id === card.id.split(':')[1]);
               if (rec) crud.fortbildungsantraege.openDetail(rec);

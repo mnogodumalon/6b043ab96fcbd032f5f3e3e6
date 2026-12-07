@@ -15,7 +15,7 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { rangeIsFree } from '@/components/blocks/AvailabilityRangePicker';
-import type { JourneyPort, JourneyRecord } from './port';
+import { isIncompleteList, type ReadPort, type JourneyRecord } from './port';
 import { occupancyFor, occupancyRuleOf, type OccupancyRange } from './occupancy';
 import type { EntityKey } from './rules';
 import { t } from '@/i18n';
@@ -31,11 +31,14 @@ export interface Occupancy {
   ruled: boolean;
   loading: boolean;
   error: string | null;
+  incomplete: boolean;
   reload(): Promise<void>;
+  // the stays as read (period, resource, status) — a period by the hour compares their moments
+  records: JourneyRecord[];
 }
 
 export function useOccupancy(
-  port: JourneyPort,
+  port: ReadPort,
   entity: EntityKey,
   opts: { resource?: string | null } = {},
 ): Occupancy {
@@ -43,6 +46,7 @@ export function useOccupancy(
   const [records, setRecords] = useState<JourneyRecord[]>([]);
   const [loading, setLoading] = useState<boolean>(Boolean(rule));
   const [error, setError] = useState<string | null>(null);
+  const [incomplete, setIncomplete] = useState(false);
   const fieldsKey = rule ? [rule.from, rule.to, rule.resource, rule.statusField].filter(Boolean).join('|') : '';
 
   const load = useCallback(async () => {
@@ -52,11 +56,13 @@ export function useOccupancy(
     }
     setLoading(true);
     setError(null);
+    setIncomplete(false);
     try {
       const fields = [rule.from, rule.to, rule.resource, rule.statusField].filter((f): f is string => Boolean(f));
       setRecords(await port.list(entity, { fields }));
     } catch (e) {
       setError(e instanceof Error ? e.message : t('sel_search_failed'));
+      setIncomplete(isIncompleteList(e));   // F3: the stays could not be read whole — nothing may claim a period is free
     } finally {
       setLoading(false);
     }
@@ -78,5 +84,5 @@ export function useOccupancy(
   const freeIn = useCallback((from: string | null | undefined, to: string | null | undefined) =>
     (r: JourneyRecord): boolean => (!from || !to ? true : isFree(from, to, r.id)), [isFree]);
 
-  return { blocked, isFree, freeIn, ruled: Boolean(rule), loading, error, reload: load };
+  return { blocked, isFree, freeIn, ruled: Boolean(rule), loading, error, incomplete, reload: load, records };
 }

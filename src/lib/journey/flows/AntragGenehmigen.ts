@@ -34,8 +34,9 @@ import { syncDoorsAfterWrite } from '@/lib/publicDoors';
 import {
   useStepForm, useJourneySubmit, useRecordSearch,
   fieldText, fieldLookup, fieldLookups, fieldNumber, fieldDate, fieldRef,
-  todayIso, nowIso, isEmptyValue, policyFixedValue, withPickPolicy, usePolicyVersion,  type StepForm, type JourneyRecord, type RefContext, type SelectItemLike, type FormValues, type PlanStep,} from '@/lib/journey';
+  todayIso, nowIso, isEmptyValue, policyFixedValue, withPickPolicy, usePolicyVersion,  type StepForm, type JourneyRecord, type RefContext, type SelectItemLike, type FormValues, type PlanStep, type PlanContext,} from '@/lib/journey';
 import { servicePort } from '@/services/journeyPort';
+import { readOnly } from '@/lib/journey/port';
 import { requestWizardStep } from '@/lib/journey/useStepForm';
 import { reportReadFailure } from '@/lib/journey/readFailures';
 import { pickHint, whereSentence, type PickWhere } from '@/lib/journey/policy';
@@ -65,9 +66,15 @@ export interface AntragGenehmigenFlowOptions {
   where?: {
     fortbildungsantraege?: (record: JourneyRecord) => boolean;
   };
+  /** The plan's checks BEFORE the write (custom-block spec, step 2: they had no way into the send — the page may
+   *  not call useJourneySubmit next to its hook): fresh reads, the sentence that refuses, or null. */
+  check?: (ctx: PlanContext) => Promise<string | null | undefined> | string | null | undefined;
 }
 
 const DEFAULT_STEPS: Record<string, number> = {"fortbildungsantraege": 1, "mitteilung_antragsteller": 2};
+/** The door a page of this flow reads through — one stable object, no write on it. */
+const flowReadPort = readOnly(servicePort);
+
 export const ANTRAGGENEHMIGEN_REVIEW_STEP = 3;
 // a label of the plan in the page's language
 function labelIn(m: Record<string, string>): string {
@@ -76,9 +83,9 @@ function labelIn(m: Record<string, string>): string {
 }
 // the ways this flow may END (plan: success.actions) — the review shows one
 // button per entry, the chosen one sets these values on the primary record
-const ACTION_SETS: Record<string, FormValues> = { 'genehmigen': {"status": "genehmigt"}, 'ablehnen': {"status": "abgelehnt"}, 'zur-ueberarbeitung': {"status": "ueberarbeitung"} };
+const ACTION_SETS: Record<string, FormValues> = { 'genehmigen': {"status": "genehmigt"}, 'ablehnen': {}, 'zur-ueberarbeitung': {} };
 // the counter-action (plan: undo) — what puts the changed record back
-const UNDO_SETS: Record<string, unknown> = {"status": "abstimmung"};
+const UNDO_SETS: Record<string, unknown> = {};
 
 function fromPick<T>(pick: { recordOf(id: string): JourneyRecord | undefined }, form: StepForm, field: string, read: (r: JourneyRecord) => T): T | undefined {
   const id = form.get(field);
@@ -174,7 +181,7 @@ export function useAntragGenehmigenFlow(options: AntragGenehmigenFlowOptions = {
     },
   ];
 
-  const submit = useJourneySubmit(servicePort, plan, { draftKey: 'antrag-genehmigen', onSuccess: (r) => {
+  const submit = useJourneySubmit(servicePort, plan, { draftKey: 'antrag-genehmigen', ...(options.check ? { check: options.check } : {}), onSuccess: (r) => {
     // EF-51: a created or changed parent record keeps its pair of doors in step (made, closed, reopened)
     for (const [k, rec] of Object.entries(r.records)) {
       const ent = plan.find(s => s.key === k)?.entity;
@@ -302,7 +309,9 @@ export function useAntragGenehmigenFlow(options: AntragGenehmigenFlowOptions = {
     // (useOccupancy(flow.port, …)), a count (useRecordCount(flow.port, …)). A page
     // importing servicePort next to the hook fails gate 3 (fewo 05.10.2026: the
     // gate taught useOccupancy(servicePort, …) and forbade servicePort at once)
-    port: servicePort,
+    // READ ONLY (list, count, get): the hook's submit plan is the one way this flow
+    // writes — `flow.port.create` / `.update` do not exist, in the type or at runtime.
+    port: flowReadPort,
   };
 }
 

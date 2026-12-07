@@ -15,6 +15,18 @@ export type LookupValue = { key: string; label: string };
  *  error messages (a plain primitive alias gets normalized away). */
 export type RecordUrl = string & {};
 export type GeoLocation = { lat: number; long: number; info?: string };
+/** A geo value as the REST API takes it on WRITE: `info` is required there
+ *  (400 illegal_field_value "must contain the key 'info'" without it). A point
+ *  nobody named — the device's position, a map click — is named by its
+ *  coordinates. Every write path calls this (service, public client); anything
+ *  that is not a point passes through untouched. */
+export function geoForWire(v: unknown): unknown {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return v;
+  const g = v as { lat?: unknown; long?: unknown; info?: unknown };
+  if (typeof g.lat !== 'number' || typeof g.long !== 'number') return v;
+  if (typeof g.info === 'string' && g.info.trim()) return v;
+  return { ...g, info: `${g.lat.toFixed(5)}, ${g.long.toFixed(5)}` };
+}
 
 export type AttachmentType = 'file' | 'note' | 'url' | 'json';
 export interface Attachment {
@@ -65,7 +77,7 @@ export interface Personen {
     email?: string;
     rolle?: LookupValue;
     abteilung?: string;
-    standort?: RecordUrl; // applookup -> URL zu 'Standorte' Record
+    standort?: LookupValue;
   };
 }
 
@@ -151,10 +163,11 @@ export const APP_IDS = {
 
 export const LOOKUP_OPTIONS: Record<string, Record<string, {key: string, label: string}[]>> = {
   'personen': {
-    rolle: [{ key: "leitungskraft", get label() { return lookupLabel('personen', 'rolle', "leitungskraft") ?? "Leitungskraft"; } }, { key: "sachbearbeitung", get label() { return lookupLabel('personen', 'rolle', "sachbearbeitung") ?? "Sachbearbeitung Fortbildung"; } }],
+    rolle: [{ key: "leitungskraft", get label() { return lookupLabel('personen', 'rolle', "leitungskraft") ?? "Leitungskraft"; } }, { key: "sachbearbeitung", get label() { return lookupLabel('personen', 'rolle', "sachbearbeitung") ?? "Sachbearbeitung Fortbildung"; } }, { key: "mitarbeiter", get label() { return lookupLabel('personen', 'rolle', "mitarbeiter") ?? "Mitarbeiter*in"; } }, { key: "sonstiges", get label() { return lookupLabel('personen', 'rolle', "sonstiges") ?? "Sonstiges"; } }],
+    standort: [{ key: "ortenau", get label() { return lookupLabel('personen', 'standort', "ortenau") ?? "Ortenau"; } }, { key: "stuttgart", get label() { return lookupLabel('personen', 'standort', "stuttgart") ?? "Stuttgart"; } }, { key: "aschaffenburg", get label() { return lookupLabel('personen', 'standort', "aschaffenburg") ?? "Aschaffenburg"; } }, { key: "sonstige", get label() { return lookupLabel('personen', 'standort', "sonstige") ?? "Sonstige"; } }],
   },
   'fortbildungsantraege': {
-    status: [{ key: "antrag_gestellt", get label() { return lookupLabel('fortbildungsantraege', 'status', "antrag_gestellt") ?? "Antrag gestellt"; } }, { key: "stellungnahme", get label() { return lookupLabel('fortbildungsantraege', 'status', "stellungnahme") ?? "Stellungnahme Vorgesetzte/r"; } }, { key: "abstimmung", get label() { return lookupLabel('fortbildungsantraege', 'status', "abstimmung") ?? "Abstimmung Leitungskräfte"; } }, { key: "ueberarbeitung", get label() { return lookupLabel('fortbildungsantraege', 'status', "ueberarbeitung") ?? "Überarbeitung"; } }, { key: "genehmigt", get label() { return lookupLabel('fortbildungsantraege', 'status', "genehmigt") ?? "Genehmigt"; } }, { key: "abgelehnt", get label() { return lookupLabel('fortbildungsantraege', 'status', "abgelehnt") ?? "Abgelehnt"; } }, { key: "abrechnung", get label() { return lookupLabel('fortbildungsantraege', 'status', "abrechnung") ?? "Abrechnung"; } }, { key: "zahlung_offen", get label() { return lookupLabel('fortbildungsantraege', 'status', "zahlung_offen") ?? "Zahlung offen"; } }, { key: "abgeschlossen", get label() { return lookupLabel('fortbildungsantraege', 'status', "abgeschlossen") ?? "Abgeschlossen"; } }],
+    status: [{ key: "beantragt", get label() { return lookupLabel('fortbildungsantraege', 'status', "beantragt") ?? "Beantragt"; } }, { key: "genehmigt", get label() { return lookupLabel('fortbildungsantraege', 'status', "genehmigt") ?? "Genehmigt"; } }, { key: "abgewiesen", get label() { return lookupLabel('fortbildungsantraege', 'status', "abgewiesen") ?? "Abgewiesen"; } }, { key: "abgeschlossen", get label() { return lookupLabel('fortbildungsantraege', 'status', "abgeschlossen") ?? "Abgeschlossen"; } }],
     genehmigung_vorschlag: [{ key: "ja", get label() { return lookupLabel('fortbildungsantraege', 'genehmigung_vorschlag', "ja") ?? "Ja"; } }, { key: "nein", get label() { return lookupLabel('fortbildungsantraege', 'genehmigung_vorschlag', "nein") ?? "Nein"; } }],
     kategorie: [{ key: "kategorie_1", get label() { return lookupLabel('fortbildungsantraege', 'kategorie', "kategorie_1") ?? "Kategorie 1"; } }, { key: "kategorie_2", get label() { return lookupLabel('fortbildungsantraege', 'kategorie', "kategorie_2") ?? "Kategorie 2"; } }, { key: "kategorie_3", get label() { return lookupLabel('fortbildungsantraege', 'kategorie', "kategorie_3") ?? "Kategorie 3"; } }, { key: "fachtag", get label() { return lookupLabel('fortbildungsantraege', 'kategorie', "fachtag") ?? "Fachtag"; } }],
     zahlungsart: [{ key: "eigenanteil_anfordern", get label() { return lookupLabel('fortbildungsantraege', 'zahlungsart', "eigenanteil_anfordern") ?? "Eigenanteil wird angefordert"; } }, { key: "restbetrag_ueberweisen", get label() { return lookupLabel('fortbildungsantraege', 'zahlungsart', "restbetrag_ueberweisen") ?? "Restbetrag wird überwiesen"; } }, { key: "keine_zahlung", get label() { return lookupLabel('fortbildungsantraege', 'zahlungsart', "keine_zahlung") ?? "Keine Zahlung nötig"; } }],
@@ -182,7 +195,7 @@ export const FIELD_TYPES: Record<string, Record<string, string>> = {
     'email': 'string/email',
     'rolle': 'lookup/radio',
     'abteilung': 'string/text',
-    'standort': 'applookup/select',
+    'standort': 'lookup/select',
   },
   'fortbildungsantraege': {
     'antragsteller': 'applookup/select',
@@ -259,7 +272,7 @@ export type CreateRueckmeldungenDerLeitungskraefte = StripLookup<RueckmeldungenD
 ## src/services/livingAppsService.ts
 ```
 // AUTOMATICALLY GENERATED SERVICE
-import { APP_IDS, LOOKUP_OPTIONS, FIELD_TYPES } from '@/types/app';
+import { APP_IDS, LOOKUP_OPTIONS, FIELD_TYPES, geoForWire } from '@/types/app';
 import { ensureUploadableImage } from '@/lib/ai';
 import { REST_URL, restFetch } from '@/lib/origin';
 import { reportFailedWrite } from '@/lib/sentry';
@@ -622,6 +635,8 @@ export function cleanFieldsForApi(
       if ((ft.startsWith('lookup/')) && val === undefined) { clean[k] = null; continue; }
       // multiplelookup fields: undefined/null → [] (clear multi lookup)
       if ((ft.startsWith('multiplelookup/')) && (val === undefined || val === null)) { clean[k] = []; continue; }
+      // geo: the API refuses a point without `info`
+      if (ft === 'geo') { clean[k] = geoForWire(val); continue; }
       if (typeof val !== 'string' || !val) continue;
       if (ft === 'date/datetimeminute') clean[k] = val.slice(0, 16);
       else if (ft === 'date/date') clean[k] = val.slice(0, 10);
@@ -890,6 +905,7 @@ import { locale, onLocaleChange, syncProfileLocale, t } from '@/i18n';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { ErrorBusProvider } from '@/components/ErrorBus';
 import { IntentPolicyLoader } from '@/components/IntentPolicyLoader';
+import { FLOW_ENTITIES } from '@/config/plan';
 // Lazy: the dashboard's chrome and pages load only when a dashboard route is
 // opened. A visitor on #/public/:slug paid for all of it (header, drawer,
 // overview, admin pages — 1068 KB main chunk, 3,8 s on a slow phone; P-2,
@@ -902,6 +918,11 @@ const IntentFields = lazy(() => import('@/pages/IntentFields'));
 const IntentsAdmin = lazy(() => import('@/pages/IntentsAdmin'));
 const AppMap = lazy(() => import('@/pages/AppMap'));
 // <custom:imports>
+const IntentFortbildungBeantragenPage = lazy(() => import('@/pages/intents/FortbildungBeantragenPage'));
+import { DashboardSkeleton } from '@/components/DashboardStates';
+const IntentStellungnahmeErfassenPage = lazy(() => import('@/pages/intents/StellungnahmeErfassenPage'));
+const IntentRueckmeldungGebenPage = lazy(() => import('@/pages/intents/RueckmeldungGebenPage'));
+const IntentAntragGenehmigenPage = lazy(() => import('@/pages/intents/AntragGenehmigenPage'));
 // </custom:imports>
 
 // Lazy: public pages live outside <Layout> and only load on /#/public/:slug —
@@ -910,6 +931,18 @@ const PublicPage = lazy(() => import('@/pages/public/PublicPage'));
 
 function RouteNotFound() {
   const { pathname } = useLocation();
+  // a flow the plan has and this build did not ship (a button of the overview still points at it):
+  // say so instead of „Diese Seite gibt es nicht“ (C, 30.11.2026 — Werkstatt „Auftrag annehmen“)
+  const flowSlug = /^\/intents\/([a-z0-9-]+)\/?$/.exec(pathname)?.[1];
+  if (flowSlug && Object.prototype.hasOwnProperty.call(FLOW_ENTITIES, flowSlug)) {
+    return (
+      <div className="max-w-xl mx-auto mt-16 rounded-[27px] bg-card shadow-lg p-8 space-y-3" role="alert" data-flow-not-built={flowSlug}>
+        <h1 className="text-xl font-semibold tracking-tight">{t('nf_flow_title')}</h1>
+        <p className="text-sm text-muted-foreground">{t('nf_flow_message')}</p>
+        <a href="#/verwaltung/anwendung" className="inline-flex text-sm font-medium text-primary hover:underline">{t('nf_flow_link')}</a>
+      </div>
+    );
+  }
   return (
     <div className="max-w-xl mx-auto mt-16 rounded-[27px] bg-card shadow-lg p-8 space-y-3" role="alert">
       <h1 className="text-xl font-semibold tracking-tight">{t('nf_title')}</h1>
@@ -979,6 +1012,10 @@ export default function App() {
                 <Route path="verwaltung/oeffentliche-seiten" element={<PublicPagesAdmin />} />
                 <Route path="verwaltung/oeffentliche-seiten/:slug/felder" element={<PublicPageFields />} />
                 {/* <custom:routes> */}
+                <Route path="intents/fortbildung-beantragen" element={<Suspense fallback={<DashboardSkeleton />}><IntentFortbildungBeantragenPage /></Suspense>} />
+                <Route path="intents/stellungnahme-erfassen" element={<Suspense fallback={<DashboardSkeleton />}><IntentStellungnahmeErfassenPage /></Suspense>} />
+                <Route path="intents/rueckmeldung-geben" element={<Suspense fallback={<DashboardSkeleton />}><IntentRueckmeldungGebenPage /></Suspense>} />
+                <Route path="intents/antrag-genehmigen" element={<Suspense fallback={<DashboardSkeleton />}><IntentAntragGenehmigenPage /></Suspense>} />
                 {/* </custom:routes> */}
                 {/* An unknown hash (a bookmark from before a rebuild renamed the
                     flows, a mistyped link) must not be a blank page. */}

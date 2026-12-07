@@ -32,18 +32,21 @@ const VALID_KEYS = {
   ],
   "rolle": [
     "leitungskraft",
-    "sachbearbeitung"
+    "mitarbeiter",
+    "sachbearbeitung",
+    "sonstiges"
+  ],
+  "standort": [
+    "aschaffenburg",
+    "ortenau",
+    "sonstige",
+    "stuttgart"
   ],
   "status": [
-    "abgelehnt",
     "abgeschlossen",
-    "abrechnung",
-    "abstimmung",
-    "antrag_gestellt",
-    "genehmigt",
-    "stellungnahme",
-    "ueberarbeitung",
-    "zahlung_offen"
+    "abgewiesen",
+    "beantragt",
+    "genehmigt"
   ],
   "zahlungsart": [
     "eigenanteil_anfordern",

@@ -10,7 +10,7 @@ export const formEnhancements: FormEnhancements = {
   defaults: {
     'beginn': { kind: 'today', withTime: true },
     'ende': { kind: 'todayOffset', days: 1, withTime: true },
-    'status': { kind: 'lookup', key: 'antrag_gestellt', label: 'Antrag gestellt' },
+    'status': { kind: 'lookup', key: 'beantragt', label: 'Beantragt' },
   },
   computed: {
     'gesamtkosten': { op: 'add', left: { op: 'add', left: { kind: 'field', key: 'kursgebuehren' }, right: { kind: 'field', key: 'kosten_unterkunft_verpflegung' } }, right: { kind: 'field', key: 'fahrtkosten' } },

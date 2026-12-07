@@ -31,7 +31,7 @@ export type StringFieldKey<E extends EntityKey> = E extends keyof StringFields ?
  *  (`StepForm.set`), because the review would otherwise show the id. */
 export interface RecordFields {
   "standorte": never;
-  "personen": "standort";
+  "personen": never;
   "fortbildungsantraege": "antragsteller" | "leitungskraft" | "weitere_leitungskraefte";
   "rueckmeldungen_der_leitungskraefte": "antrag" | "leitungskraft";
 }
@@ -179,7 +179,9 @@ export const FIELD_RULES: Record<EntityKey, Record<string, FieldRule>> = {
       "writable": true,
       "options": [
         "leitungskraft",
-        "sachbearbeitung"
+        "sachbearbeitung",
+        "mitarbeiter",
+        "sonstiges"
       ]
     },
     "abteilung": {
@@ -193,13 +195,17 @@ export const FIELD_RULES: Record<EntityKey, Record<string, FieldRule>> = {
     },
     "standort": {
       "key": "standort",
-      "fulltype": "applookup/select",
-      "kind": "record",
+      "fulltype": "lookup/select",
+      "kind": "lookup",
       "required": false,
       "label": "Standort",
       "writable": true,
-      "targetAppId": "6b043a989170fbb45cc768c5",
-      "targetEntity": "standorte"
+      "options": [
+        "ortenau",
+        "stuttgart",
+        "aschaffenburg",
+        "sonstige"
+      ]
     }
   },
   "fortbildungsantraege": {
@@ -363,14 +369,9 @@ export const FIELD_RULES: Record<EntityKey, Record<string, FieldRule>> = {
       "label": "Status",
       "writable": true,
       "options": [
-        "antrag_gestellt",
-        "stellungnahme",
-        "abstimmung",
-        "ueberarbeitung",
+        "beantragt",
         "genehmigt",
-        "abgelehnt",
-        "abrechnung",
-        "zahlung_offen",
+        "abgewiesen",
         "abgeschlossen"
       ]
     },
@@ -621,12 +622,12 @@ export const SHAPES: Record<EntityKey, Shape[]> = {
     {
       "kind": "choice",
       "field": "rolle",
-      "count": 2
+      "count": 4
     },
     {
-      "kind": "record",
+      "kind": "choice",
       "field": "standort",
-      "targetEntity": "standorte"
+      "count": 4
     }
   ],
   "fortbildungsantraege": [
@@ -634,6 +635,11 @@ export const SHAPES: Record<EntityKey, Shape[]> = {
       "kind": "range",
       "from": "beginn",
       "to": "ende"
+    },
+    {
+      "kind": "choice",
+      "field": "status",
+      "count": 4
     },
     {
       "kind": "choice",
