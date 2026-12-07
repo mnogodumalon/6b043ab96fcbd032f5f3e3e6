@@ -24,7 +24,7 @@
  *     <Bound form={flow.forms.fortbildungsantraege} name="mitteilung_antragsteller" />
  *     <StepNav onNext={() => flow.validateStep(n)} />
  *     {!flow.submit.done && <SummaryStep forms={flow.formList} submit={flow.submit} variants={flow.actions} />}
- *     {flow.submit.result && <SuccessStep result={flow.submit.result} forms={flow.formList} submit={flow.submit} undo={flow.undo} />}
+ *     {flow.submit.result && <SuccessStep result={flow.submit.result} forms={flow.formList} submit={flow.submit} />}
  *   </IntentWizardShell>
  */
 import { useEffect, useRef, useState } from 'react';
@@ -83,9 +83,7 @@ function labelIn(m: Record<string, string>): string {
 }
 // the ways this flow may END (plan: success.actions) — the review shows one
 // button per entry, the chosen one sets these values on the primary record
-const ACTION_SETS: Record<string, FormValues> = { 'genehmigen': {"status": "genehmigt"}, 'ablehnen': {}, 'zur-ueberarbeitung': {} };
-// the counter-action (plan: undo) — what puts the changed record back
-const UNDO_SETS: Record<string, unknown> = {};
+const ACTION_SETS: Record<string, FormValues> = { 'genehmigen': {"status": "genehmigt"} };
 
 function fromPick<T>(pick: { recordOf(id: string): JourneyRecord | undefined }, form: StepForm, field: string, read: (r: JourneyRecord) => T): T | undefined {
   const id = form.get(field);
@@ -286,23 +284,10 @@ export function useAntragGenehmigenFlow(options: AntragGenehmigenFlowOptions = {
   /** The ways this flow may end — spread as `variants={flow.actions}` onto <SummaryStep> (PV-14). */
   const flowActions = [
     { id: 'genehmigen', label: labelIn({"de": "Genehmigen", "en": "Approve"}), confirm: () => { variantRef.current = 'genehmigen'; return submit.run(); } },
-    { id: 'ablehnen', label: labelIn({"de": "Ablehnen", "en": "Reject"}), confirm: () => { variantRef.current = 'ablehnen'; return submit.run(); } },
-    { id: 'zur-ueberarbeitung', label: labelIn({"de": "Zur \u00dcberarbeitung zur\u00fcckgeben", "en": "Send back for revision"}), confirm: () => { variantRef.current = 'zur-ueberarbeitung'; return submit.run(); } },
   ];
-  /** The counter-action of the changed record — `undo={flow.undo}` on <SuccessStep> (PV-15). */
-  const flowUndo = fortbildungsantraegeTargetId
-    ? { label: labelIn({"de": "Entscheidung zur\u00fccknehmen", "en": "Withdraw decision"}), run: async () => {
-        const id = fortbildungsantraegeTargetId;
-        await servicePort.update('fortbildungsantraege', id, UNDO_SETS);
-        // the way back is a write like any other: the record's doors follow (a reopened record
-        // takes submissions again, EF-58) and the overview re-reads
-        if (Object.values(DOOR_PARENTS).some(d => d.entity === 'fortbildungsantraege')) await syncDoorsAfterWrite('fortbildungsantraege', id, UNDO_SETS);
-        window.dispatchEvent(new CustomEvent('assistant:data-changed'));
-      } }
-    : undefined;
   return {
     slug: 'antrag-genehmigen' as const,
-    draftKey: 'antrag-genehmigen' as const,    actions: flowActions,    undo: flowUndo,    entity: 'fortbildungsantraege' as const,
+    draftKey: 'antrag-genehmigen' as const,    actions: flowActions,    entity: 'fortbildungsantraege' as const,
     form: fortbildungsantraege,
     forms, formList, picks, submit, steps, targets,    reviewStep: ANTRAGGENEHMIGEN_REVIEW_STEP,
     pick, pickMany, validateStep, reset,    // the door the hook reads through — for what it does not own: availability

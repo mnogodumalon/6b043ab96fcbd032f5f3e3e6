@@ -115,7 +115,6 @@ export default function StellungnahmeErfassenPage() {
           result={flow.submit.result}
           forms={flow.formList}
           submit={flow.submit}
-          undo={flow.undo}
           next={[
             { label: tx('Rückmeldung geben'), href: '#/intents/rueckmeldung-geben' },
             { label: tx('Zum Dashboard'), href: '#/' },

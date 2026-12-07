@@ -125,8 +125,7 @@ export function useRueckmeldungGebenFlow(options: RueckmeldungGebenFlowOptions =
   const searches = {
     antrag: useRecordSearch(servicePort, 'fortbildungsantraege', withPickPolicy('antrag', {
       searchFields: ["titel"] as never,
-      filter: "r.v_status == 'abstimmung'",
-      where: (r: JourneyRecord) => ((fieldLookup(r, "status")?.key ?? null) === "abstimmung") && (options.where?.antrag?.(r) ?? true),
+      where: options.where?.antrag,
       toItem: options.items?.antrag as never,
       claim: 'rueckmeldungen_der_leitungskraefte.antrag',
     })),
@@ -147,7 +146,7 @@ export function useRueckmeldungGebenFlow(options: RueckmeldungGebenFlowOptions =
     w => whereSentence(w, f => labelOf(entity, f), (f, v) => optionsOf(entity, f).find(o => o.key === String(v))?.label ?? String(v)),
     `#/verwaltung/anwendung?line=intent:rueckmeldung-geben:read:${entity}`);
   const picks = {
-    antrag: { ...searches.antrag, select: { ...searches.antrag.select, create: false as boolean, hint: hintFor('antrag', 'fortbildungsantraege', {"conditions": [{"field": "status", "op": "eq", "value": "abstimmung"}], "mode": "all"} as PickWhere | null) } },
+    antrag: { ...searches.antrag, select: { ...searches.antrag.select, create: false as boolean, hint: hintFor('antrag', 'fortbildungsantraege', null as PickWhere | null) } },
     leitungskraft: { ...searches.leitungskraft, select: { ...searches.leitungskraft.select, create: true as boolean, hint: hintFor('leitungskraft', 'personen', {"conditions": [{"field": "rolle", "op": "eq", "value": "leitungskraft"}], "mode": "all"} as PickWhere | null) } },
   };
 

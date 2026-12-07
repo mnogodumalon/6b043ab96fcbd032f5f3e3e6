@@ -129,7 +129,6 @@ export default function AntragGenehmigenPage() {
           result={flow.submit.result}
           forms={flow.formList}
           submit={flow.submit}
-          undo={flow.undo}
           next={[
             { label: tx('Weiteren Antrag entscheiden') },
             { label: tx('Rückmeldung geben'), href: '#/intents/rueckmeldung-geben' },

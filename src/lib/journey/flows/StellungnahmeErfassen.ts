@@ -1,7 +1,7 @@
 /**
  * useStellungnahmeErfassenFlow — the plumbing of the flow « Stellungnahme erfassen », generated from the plan.
  *
- * Changes `fortbildungsantraege`: the record to change is picked (`flow.pick('fortbildungsantraege')`), the form is prefilled with its values; asks `bemerkung`, `kategorie`, `eigenanteil`, `beginn_zeitraum`, `fortbildungstage`, `kostenuebernahme`, `restanspruch_tage`, `fortbildungsstunden`, `dienstbefreiung_tage`, `genehmigung_vorschlag`, `dienstbefreiung_stunden`, `weitere_leitungskraefte`.
+ * Changes `fortbildungsantraege`: the record to change is picked (`flow.pick('fortbildungsantraege')`), the form is prefilled with its values; asks `bemerkung`, `kategorie`, `eigenanteil`, `beginn_zeitraum`, `fortbildungstage`, `kostenuebernahme`, `restanspruch_tage`, `fortbildungsstunden`, `dienstbefreiung_tage`, `genehmigung_vorschlag`, `dienstbefreiung_stunden`.
  * The hook OWNS: the form(s) with exactly these fields and the plan's required
  * ingredients, one record search per picked field (columns and filter from
  * the plan), and the submit plan with its fixed and derived values. A page
@@ -16,7 +16,7 @@
  *   messages  the sentence for an empty required field, per field
  *
  *   const flow = useStellungnahmeErfassenFlow({
- *     steps: { fortbildungsantraege: 1, bemerkung: 2, kategorie: 2, eigenanteil: 2, beginn_zeitraum: 2, fortbildungstage: 2, kostenuebernahme: 2, restanspruch_tage: 2, fortbildungsstunden: 2, dienstbefreiung_tage: 2, genehmigung_vorschlag: 2, dienstbefreiung_stunden: 2, weitere_leitungskraefte: 2 },
+ *     steps: { fortbildungsantraege: 1, bemerkung: 2, kategorie: 2, eigenanteil: 2, beginn_zeitraum: 2, fortbildungstage: 2, kostenuebernahme: 2, restanspruch_tage: 2, fortbildungsstunden: 2, dienstbefreiung_tage: 2, genehmigung_vorschlag: 2, dienstbefreiung_stunden: 2 },
  *     items: { fortbildungsantraege: r => ({ id: r.id, title: fieldText(r, 'titel') }) },
  *   });
  *   <IntentWizardShell forms={flow.forms} draftKey={flow.draftKey} …>
@@ -32,10 +32,9 @@
  *     <Bound form={flow.forms.fortbildungsantraege} name="dienstbefreiung_tage" />
  *     <Bound form={flow.forms.fortbildungsantraege} name="genehmigung_vorschlag" />
  *     <Bound form={flow.forms.fortbildungsantraege} name="dienstbefreiung_stunden" />
- *     <Bound form={flow.forms.fortbildungsantraege} name="weitere_leitungskraefte" />
  *     <StepNav onNext={() => flow.validateStep(n)} />
  *     {!flow.submit.done && <SummaryStep forms={flow.formList} submit={flow.submit} />}
- *     {flow.submit.result && <SuccessStep result={flow.submit.result} forms={flow.formList} submit={flow.submit} undo={flow.undo} />}
+ *     {flow.submit.result && <SuccessStep result={flow.submit.result} forms={flow.formList} submit={flow.submit} />}
  *   </IntentWizardShell>
  */
 import { useEffect, useRef, useState } from 'react';
@@ -54,7 +53,7 @@ import { pickHint, whereSentence, type PickWhere } from '@/lib/journey/policy';
 import { labelOf, optionsOf, type EntityKey } from '@/lib/journey/rules';
 import { entityLabel } from '@/lib/journey/rules';
 
-export type StellungnahmeErfassenFieldKey = 'beginn_zeitraum' | 'bemerkung' | 'dienstbefreiung_stunden' | 'dienstbefreiung_tage' | 'eigenanteil' | 'fortbildungsantraege' | 'fortbildungsstunden' | 'fortbildungstage' | 'genehmigung_vorschlag' | 'kategorie' | 'kostenuebernahme' | 'restanspruch_tage' | 'weitere_leitungskraefte';
+export type StellungnahmeErfassenFieldKey = 'beginn_zeitraum' | 'bemerkung' | 'dienstbefreiung_stunden' | 'dienstbefreiung_tage' | 'eigenanteil' | 'fortbildungsantraege' | 'fortbildungsstunden' | 'fortbildungstage' | 'genehmigung_vorschlag' | 'kategorie' | 'kostenuebernahme' | 'restanspruch_tage';
 
 export interface StellungnahmeErfassenForms {
   fortbildungsantraege: StepForm<'fortbildungsantraege'>;
@@ -82,18 +81,11 @@ export interface StellungnahmeErfassenFlowOptions {
   check?: (ctx: PlanContext) => Promise<string | null | undefined> | string | null | undefined;
 }
 
-const DEFAULT_STEPS: Record<string, number> = {"beginn_zeitraum": 2, "bemerkung": 2, "dienstbefreiung_stunden": 2, "dienstbefreiung_tage": 2, "eigenanteil": 2, "fortbildungsantraege": 1, "fortbildungsstunden": 2, "fortbildungstage": 2, "genehmigung_vorschlag": 2, "kategorie": 2, "kostenuebernahme": 2, "restanspruch_tage": 2, "weitere_leitungskraefte": 2};
+const DEFAULT_STEPS: Record<string, number> = {"beginn_zeitraum": 2, "bemerkung": 2, "dienstbefreiung_stunden": 2, "dienstbefreiung_tage": 2, "eigenanteil": 2, "fortbildungsantraege": 1, "fortbildungsstunden": 2, "fortbildungstage": 2, "genehmigung_vorschlag": 2, "kategorie": 2, "kostenuebernahme": 2, "restanspruch_tage": 2};
 /** The door a page of this flow reads through — one stable object, no write on it. */
 const flowReadPort = readOnly(servicePort);
 
 export const STELLUNGNAHMEERFASSEN_REVIEW_STEP = 3;
-// a label of the plan in the page's language
-function labelIn(m: Record<string, string>): string {
-  const l = (typeof document !== 'undefined' ? document.documentElement.lang : '') || 'de';
-  return m[l.slice(0, 2)] ?? m.de ?? Object.values(m)[0] ?? '';
-}
-// the counter-action (plan: undo) — what puts the changed record back
-const UNDO_SETS: Record<string, unknown> = {};
 
 function fromPick<T>(pick: { recordOf(id: string): JourneyRecord | undefined }, form: StepForm, field: string, read: (r: JourneyRecord) => T): T | undefined {
   const id = form.get(field);
@@ -139,10 +131,10 @@ export function useStellungnahmeErfassenFlow(options: StellungnahmeErfassenFlowO
   const steps = { ...DEFAULT_STEPS, ...(options.steps ?? {}) } as Record<string, number>;
   const [fortbildungsantraegeTargetId, setFortbildungsantraegeTargetId] = useState<string | null>(null);
   const fortbildungsantraege = useStepForm('fortbildungsantraege', {
-    fields: ["bemerkung", "kategorie", "eigenanteil", "beginn_zeitraum", "fortbildungstage", "kostenuebernahme", "restanspruch_tage", "fortbildungsstunden", "dienstbefreiung_tage", "genehmigung_vorschlag", "dienstbefreiung_stunden", "weitere_leitungskraefte"],
-    steps: only(steps, ["bemerkung", "kategorie", "eigenanteil", "beginn_zeitraum", "fortbildungstage", "kostenuebernahme", "restanspruch_tage", "fortbildungsstunden", "dienstbefreiung_tage", "genehmigung_vorschlag", "dienstbefreiung_stunden", "weitere_leitungskraefte"]) as Record<string, number>,
-    initial: only(options.initial as FormValues | undefined, ["bemerkung", "kategorie", "eigenanteil", "beginn_zeitraum", "fortbildungstage", "kostenuebernahme", "restanspruch_tage", "fortbildungsstunden", "dienstbefreiung_tage", "genehmigung_vorschlag", "dienstbefreiung_stunden", "weitere_leitungskraefte"]),
-    messages: only(options.messages as Record<string, string> | undefined, ["bemerkung", "kategorie", "eigenanteil", "beginn_zeitraum", "fortbildungstage", "kostenuebernahme", "restanspruch_tage", "fortbildungsstunden", "dienstbefreiung_tage", "genehmigung_vorschlag", "dienstbefreiung_stunden", "weitere_leitungskraefte"]),
+    fields: ["bemerkung", "kategorie", "eigenanteil", "beginn_zeitraum", "fortbildungstage", "kostenuebernahme", "restanspruch_tage", "fortbildungsstunden", "dienstbefreiung_tage", "genehmigung_vorschlag", "dienstbefreiung_stunden"],
+    steps: only(steps, ["bemerkung", "kategorie", "eigenanteil", "beginn_zeitraum", "fortbildungstage", "kostenuebernahme", "restanspruch_tage", "fortbildungsstunden", "dienstbefreiung_tage", "genehmigung_vorschlag", "dienstbefreiung_stunden"]) as Record<string, number>,
+    initial: only(options.initial as FormValues | undefined, ["bemerkung", "kategorie", "eigenanteil", "beginn_zeitraum", "fortbildungstage", "kostenuebernahme", "restanspruch_tage", "fortbildungsstunden", "dienstbefreiung_tage", "genehmigung_vorschlag", "dienstbefreiung_stunden"]),
+    messages: only(options.messages as Record<string, string> | undefined, ["bemerkung", "kategorie", "eigenanteil", "beginn_zeitraum", "fortbildungstage", "kostenuebernahme", "restanspruch_tage", "fortbildungsstunden", "dienstbefreiung_tage", "genehmigung_vorschlag", "dienstbefreiung_stunden"]),
   });
   const forms: StellungnahmeErfassenForms = { fortbildungsantraege };
   // the editor of a list is not a record of its own: the review and the success
@@ -155,8 +147,7 @@ export function useStellungnahmeErfassenFlow(options: StellungnahmeErfassenFlowO
   const searches = {
     fortbildungsantraege: useRecordSearch(servicePort, 'fortbildungsantraege', withPickPolicy('fortbildungsantraege', {
       searchFields: ["titel"] as never,
-      filter: "r.v_status == 'antrag_gestellt' or r.v_status == 'stellungnahme' or r.v_status == 'ueberarbeitung'",
-      where: (r: JourneyRecord) => ((fieldLookup(r, "status")?.key ?? null) === "antrag_gestellt" || (fieldLookup(r, "status")?.key ?? null) === "stellungnahme" || (fieldLookup(r, "status")?.key ?? null) === "ueberarbeitung") && (options.where?.fortbildungsantraege?.(r) ?? true),
+      where: options.where?.fortbildungsantraege,
       toItem: options.items?.fortbildungsantraege as never,
       includeTaken: true,
     })),
@@ -170,7 +161,7 @@ export function useStellungnahmeErfassenFlow(options: StellungnahmeErfassenFlowO
     w => whereSentence(w, f => labelOf(entity, f), (f, v) => optionsOf(entity, f).find(o => o.key === String(v))?.label ?? String(v)),
     `#/verwaltung/anwendung?line=intent:stellungnahme-erfassen:read:${entity}`);
   const picks = {
-    fortbildungsantraege: { ...searches.fortbildungsantraege, select: { ...searches.fortbildungsantraege.select, create: false as boolean, hint: hintFor('fortbildungsantraege', 'fortbildungsantraege', {"conditions": [{"field": "status", "op": "eq", "value": "antrag_gestellt"}, {"field": "status", "op": "eq", "value": "stellungnahme"}, {"field": "status", "op": "eq", "value": "ueberarbeitung"}], "mode": "any"} as PickWhere | null) } },
+    fortbildungsantraege: { ...searches.fortbildungsantraege, select: { ...searches.fortbildungsantraege.select, create: false as boolean, hint: hintFor('fortbildungsantraege', 'fortbildungsantraege', null as PickWhere | null) } },
   };
 
   const plan: PlanStep[] = [
@@ -225,7 +216,6 @@ export function useStellungnahmeErfassenFlow(options: StellungnahmeErfassenFlowO
     { const v = linkedParams.get('dienstbefreiung_tage'); if (v !== null && isEmptyValue(fortbildungsantraege.get('dienstbefreiung_tage'))) (fortbildungsantraege.set as (k: string, v: unknown) => void)('dienstbefreiung_tage', coerce(fortbildungsantraege, 'dienstbefreiung_tage', v)); }
     { const v = linkedParams.get('genehmigung_vorschlag'); if (v !== null && isEmptyValue(fortbildungsantraege.get('genehmigung_vorschlag'))) (fortbildungsantraege.set as (k: string, v: unknown) => void)('genehmigung_vorschlag', coerce(fortbildungsantraege, 'genehmigung_vorschlag', v)); }
     { const v = linkedParams.get('dienstbefreiung_stunden'); if (v !== null && isEmptyValue(fortbildungsantraege.get('dienstbefreiung_stunden'))) (fortbildungsantraege.set as (k: string, v: unknown) => void)('dienstbefreiung_stunden', coerce(fortbildungsantraege, 'dienstbefreiung_stunden', v)); }
-    { const v = linkedParams.get('weitere_leitungskraefte'); if (v !== null && isEmptyValue(fortbildungsantraege.get('weitere_leitungskraefte'))) (fortbildungsantraege.set as (k: string, v: unknown) => void)('weitere_leitungskraefte', coerce(fortbildungsantraege, 'weitere_leitungskraefte', v)); }
     return () => { on = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per link
   }, []);
@@ -238,7 +228,7 @@ export function useStellungnahmeErfassenFlow(options: StellungnahmeErfassenFlowO
       onSelect: (id: string) => {
         setFortbildungsantraegeTargetId(id);
         const rec = picks.fortbildungsantraege.recordOf(id);
-        if (rec) fortbildungsantraege.reset({ bemerkung: fieldText(rec, "bemerkung"), kategorie: fieldLookup(rec, "kategorie")?.key, eigenanteil: fieldNumber(rec, "eigenanteil"), beginn_zeitraum: fieldDate(rec, "beginn_zeitraum"), fortbildungstage: fieldNumber(rec, "fortbildungstage"), kostenuebernahme: fieldNumber(rec, "kostenuebernahme"), restanspruch_tage: fieldNumber(rec, "restanspruch_tage"), fortbildungsstunden: fieldNumber(rec, "fortbildungsstunden"), dienstbefreiung_tage: fieldNumber(rec, "dienstbefreiung_tage"), genehmigung_vorschlag: fieldLookup(rec, "genehmigung_vorschlag")?.key, dienstbefreiung_stunden: fieldNumber(rec, "dienstbefreiung_stunden"), weitere_leitungskraefte: fieldText(rec, "weitere_leitungskraefte"), });
+        if (rec) fortbildungsantraege.reset({ bemerkung: fieldText(rec, "bemerkung"), kategorie: fieldLookup(rec, "kategorie")?.key, eigenanteil: fieldNumber(rec, "eigenanteil"), beginn_zeitraum: fieldDate(rec, "beginn_zeitraum"), fortbildungstage: fieldNumber(rec, "fortbildungstage"), kostenuebernahme: fieldNumber(rec, "kostenuebernahme"), restanspruch_tage: fieldNumber(rec, "restanspruch_tage"), fortbildungsstunden: fieldNumber(rec, "fortbildungsstunden"), dienstbefreiung_tage: fieldNumber(rec, "dienstbefreiung_tage"), genehmigung_vorschlag: fieldLookup(rec, "genehmigung_vorschlag")?.key, dienstbefreiung_stunden: fieldNumber(rec, "dienstbefreiung_stunden"), });
         // survives a reload: in the draft's side data, and as `?record=` in the address (J-8)
         writeJourneyExtra('stellungnahme-erfassen', 'target:fortbildungsantraege', id);
         mirrorRecordParam(id);
@@ -257,7 +247,7 @@ export function useStellungnahmeErfassenFlow(options: StellungnahmeErfassenFlowO
     if (!linkedId) return;
     let on = true;
     void servicePort.get('fortbildungsantraege', linkedId).then(rec => {
-      if (!on || !rec || !((r: JourneyRecord) => (fieldLookup(r, "status")?.key ?? null) === "antrag_gestellt" || (fieldLookup(r, "status")?.key ?? null) === "stellungnahme" || (fieldLookup(r, "status")?.key ?? null) === "ueberarbeitung")(rec)) return;
+      if (!on || !rec) return;
       reportReadFailure('stellungnahme-erfassen:linked', null);
       picks.fortbildungsantraege.adopt(rec);
       targets.fortbildungsantraege.onSelect(rec.id);
@@ -299,20 +289,9 @@ export function useStellungnahmeErfassenFlow(options: StellungnahmeErfassenFlowO
     formList.every(f => f.validate(f.keys.filter(k => steps[k] === n)))    && Object.entries(targets).every(([k, t]) => steps[k] !== n || !!t.selectedId);
   const reset = () => { submit.reset(); formList.forEach(f => f.reset()); setFortbildungsantraegeTargetId(null); writeJourneyExtra('stellungnahme-erfassen', 'target:fortbildungsantraege', null); mirrorRecordParam(null); };
 
-  /** The counter-action of the changed record — `undo={flow.undo}` on <SuccessStep> (PV-15). */
-  const flowUndo = fortbildungsantraegeTargetId
-    ? { label: labelIn({"de": "Stellungnahme zur\u00fccknehmen", "en": "Withdraw opinion"}), run: async () => {
-        const id = fortbildungsantraegeTargetId;
-        await servicePort.update('fortbildungsantraege', id, UNDO_SETS);
-        // the way back is a write like any other: the record's doors follow (a reopened record
-        // takes submissions again, EF-58) and the overview re-reads
-        if (Object.values(DOOR_PARENTS).some(d => d.entity === 'fortbildungsantraege')) await syncDoorsAfterWrite('fortbildungsantraege', id, UNDO_SETS);
-        window.dispatchEvent(new CustomEvent('assistant:data-changed'));
-      } }
-    : undefined;
   return {
     slug: 'stellungnahme-erfassen' as const,
-    draftKey: 'stellungnahme-erfassen' as const,    undo: flowUndo,    entity: 'fortbildungsantraege' as const,
+    draftKey: 'stellungnahme-erfassen' as const,    entity: 'fortbildungsantraege' as const,
     form: fortbildungsantraege,
     forms, formList, picks, submit, steps, targets,    reviewStep: STELLUNGNAHMEERFASSEN_REVIEW_STEP,
     pick, pickMany, validateStep, reset,    // the door the hook reads through — for what it does not own: availability

@@ -17,8 +17,7 @@ export const SYSTEM_ASSIGNED: Record<string, string[]> = {};
 
 export const PLAN_SENTENCES: Record<string, string[]> = {
   "fortbildung-beantragen": [
-    "Legt an: fortbildungsantraege",
-    "Automatisch: status (fester Wert „antrag_gestellt“)"
+    "Legt an: fortbildungsantraege"
   ],
   "stellungnahme-erfassen": [
     "Ändert: fortbildungsantraege"
@@ -145,11 +144,6 @@ export const FLOW_OWNED: Record<string, Record<string, FlowOwner[]>> = {
       }
     ],
     "dienstbefreiung_stunden": [
-      {
-        "slug": "stellungnahme-erfassen"
-      }
-    ],
-    "weitere_leitungskraefte": [
       {
         "slug": "stellungnahme-erfassen"
       }
